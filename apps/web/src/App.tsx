@@ -17,7 +17,11 @@ export function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/rankings?mode=day&market=' + (market === '전체' ? 'all' : market), { signal: controller.signal })
+    setFailed(false);
+    setStocks(undefined);
+    fetch('/api/rankings?mode=day&market=' + (market === '전체' ? 'all' : market), {
+      signal: controller.signal,
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error(response.statusText);
         const data = await response.json();
@@ -29,7 +33,7 @@ export function App() {
     return () => controller.abort();
   }, [market]);
 
-  const rows = stocks?.filter((stock) => market === '전체' || market === stock.market);
+  const rows = stocks;
 
   return (
     <main>
@@ -39,10 +43,14 @@ export function App() {
           <path d="m6 22 7-8 5 4 8-10m-8 0h8v8" fill="none" stroke="#0b101b" strokeWidth="3" />
         </svg>
         SurgingStock
-        <a className="broadcast-link" href="/broadcast">방송 화면 보기 ↗</a>
+        <a className="broadcast-link" href="/broadcast">
+          방송 화면 보기 ↗
+        </a>
       </header>
       <section aria-labelledby="title">
-        <h1 id="title">급등주 순위 <span>예시 데이터</span></h1>
+        <h1 id="title">
+          급등주 순위 <span>예시 데이터</span>
+        </h1>
         <div className="markets" role="group" aria-label="시장 선택">
           {markets.map((item) => (
             <button key={item} aria-pressed={market === item} onClick={() => setMarket(item)}>
@@ -57,18 +65,26 @@ export function App() {
         ) : (
           <table aria-label={market + ' 급등주 순위'}>
             <thead>
-              <tr><th>순위</th><th>종목</th><th>현재가</th><th aria-sort="descending">등락률 ↓</th></tr>
+              <tr>
+                <th>순위</th>
+                <th>종목</th>
+                <th>현재가</th>
+                <th aria-sort="descending">등락률 ↓</th>
+              </tr>
             </thead>
             <tbody>
               {rows.map((stock, index) => (
                 <tr key={stock.name}>
                   <td>{index + 1}</td>
-                  <th scope="row">{stock.name}<small>{stock.market}</small></th>
+                  <th scope="row">
+                    {stock.name}
+                    <small>{stock.market}</small>
+                  </th>
                   <td>{stock.price.toLocaleString('ko-KR')}원</td>
                   <td className="rate">
                     +{stock.changeRate.toFixed(2)}%
                     <div className="bar" aria-hidden="true">
-                      <div style={{ width: `${stock.changeRate / rows[0].changeRate * 100}%` }} />
+                      <div style={{ width: `${(stock.changeRate / rows[0].changeRate) * 100}%` }} />
                     </div>
                   </td>
                 </tr>

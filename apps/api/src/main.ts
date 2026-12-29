@@ -11,6 +11,7 @@ async function bootstrap() {
   if (existsSync(envFile)) process.loadEnvFile(envFile);
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.enableShutdownHooks();
   app.setGlobalPrefix('api');
   const webRoot = resolve(import.meta.dirname, '../../web/dist');
   app.useStaticAssets(webRoot);

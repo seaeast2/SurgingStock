@@ -1,8 +1,17 @@
 // Browser-safe wire format shared by Nest and the broadcast client.
-export const modes = ['surge', 'day', 'yesterday', 'price', 'volume', 'value', 'power', 'multi'] as const;
-export type Mode = typeof modes[number];
+export const modes = [
+  'surge',
+  'day',
+  'yesterday',
+  'price',
+  'volume',
+  'value',
+  'power',
+  'multi',
+] as const;
+export type Mode = (typeof modes)[number];
 export const signals = ['price', 'volume', 'value', 'power'] as const;
-export type Signal = typeof signals[number];
+export type Signal = (typeof signals)[number];
 export const periods = [30, 60, 180, 300, 900];
 export type Market = 'KOSPI' | 'KOSDAQ';
 export type Feed = 'demo' | 'live' | 'replay';
@@ -23,13 +32,22 @@ export interface Filters {
 }
 
 export const defaults: Filters = {
-  mode: 'surge', market: 'all', period: 60, gain: 1, volume: 3, value: 3,
-  shares: 0, won: 0, power: 20, count: 2, rising: false,
+  mode: 'surge',
+  market: 'all',
+  period: 60,
+  gain: 1,
+  volume: 3,
+  value: 3,
+  shares: 0,
+  won: 0,
+  power: 20,
+  count: 2,
+  rising: false,
 };
 
 export function parseFilters(input: Record<string, unknown>): Filters {
   const f = { ...defaults };
-  if (modes.some(m => m === input.mode)) f.mode = input.mode as Mode;
+  if (modes.some((m) => m === input.mode)) f.mode = input.mode as Mode;
   if (input.market === 'KOSPI' || input.market === 'KOSDAQ') f.market = input.market;
   if (periods.includes(Number(input.period))) f.period = Number(input.period);
   for (const k of ['gain', 'volume', 'value', 'shares', 'won', 'power', 'count'] as const) {

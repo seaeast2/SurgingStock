@@ -1,5 +1,15 @@
 import { signals } from './model.js';
-import type { Chart, Feed, Filters, Market, Mode, NumberOrNull as N, Row, Snapshot, Status } from './model.js';
+import type {
+  Chart,
+  Feed,
+  Filters,
+  Market,
+  Mode,
+  NumberOrNull as N,
+  Row,
+  Snapshot,
+  Status,
+} from './model.js';
 
 // Exchange times are epoch seconds. One closing sample per second is sufficient.
 export interface Tick {
@@ -17,6 +27,7 @@ export interface Track {
   market: Market;
   ticks: Tick[];
   day?: [number, N][];
+  history?: [number, number][];
 }
 export interface Frame {
   paper?: boolean;
@@ -34,11 +45,15 @@ export function append(track: Track, tick: Tick) {
   const last = ticks.at(-1);
   if (last && last.time > tick.time) return;
   const minute = Math.floor(tick.time / 60);
-  const day = track.day ??= [];
+  const day = (track.day ??= []);
   if (last && kstDay(last.time) !== kstDay(tick.time)) day.length = 0;
-  if (last && (tick.time - last.time > 60 || kstDay(last.time) !== kstDay(tick.time)
-    || (tick.volume !== null && last.volume !== null && tick.volume < last.volume)
-    || (tick.value !== null && last.value !== null && tick.value < last.value))) {
+  if (
+    last &&
+    (tick.time - last.time > 60 ||
+      kstDay(last.time) !== kstDay(tick.time) ||
+      (tick.volume !== null && last.volume !== null && tick.volume < last.volume) ||
+      (tick.value !== null && last.value !== null && tick.value < last.value))
+  ) {
     ticks.length = 0;
     day.push([tick.time - 1, null]);
   }
@@ -50,7 +65,8 @@ export function append(track: Track, tick: Tick) {
 }
 
 function at(ticks: Tick[], time: number) {
-  let lo = 0, hi = ticks.length;
+  let lo = 0,
+    hi = ticks.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
     if (ticks[mid].time <= time) lo = mid + 1;
@@ -79,7 +95,7 @@ function measure(track: Track, now: number, f: Filters): Row | null {
   const start = (seconds: number) => at(ticks, now - seconds);
   const prev = start(60);
   const old = start(360);
-  const ret = (p?: Tick) => p && p.price > 0 ? (price - p.price) / p.price * 100 : null;
+  const ret = (p?: Tick) => (p && p.price > 0 ? ((price - p.price) / p.price) * 100 : null);
   const selected = start(f.period);
   const gain = ret(selected);
   const shares = delta(cur, prev, 'volume');
@@ -96,11 +112,33 @@ function measure(track: Track, now: number, f: Filters): Row | null {
     power: power === null ? null : power > 0 && power >= f.power,
   };
   return {
-    code, name, market, time, price, changeRate: change, gain, one: ret(prev), five: ret(start(300)),
-    shares, won, avgShares, avgWon, volume, value, power, beforePower: prev?.power ?? null,
-    strength: cur.power, yesterday: ratio(cur.volume, previous), cumulative: cur.volume, previous,
-    base: selected?.price ?? null, hits: signals.filter(s => flags[s]), unknown: signals.filter(s => flags[s] === null),
-    score: 0, rank: 0, spark: [],
+    code,
+    name,
+    market,
+    time,
+    price,
+    changeRate: change,
+    gain,
+    one: ret(prev),
+    five: ret(start(300)),
+    shares,
+    won,
+    avgShares,
+    avgWon,
+    volume,
+    value,
+    power,
+    beforePower: prev?.power ?? null,
+    strength: cur.power,
+    yesterday: ratio(cur.volume, previous),
+    cumulative: cur.volume,
+    previous,
+    base: selected?.price ?? null,
+    hits: signals.filter((s) => flags[s]),
+    unknown: signals.filter((s) => flags[s] === null),
+    score: 0,
+    rank: 0,
+    spark: [],
   };
 }
 
@@ -112,14 +150,16 @@ function score(r: Row, mode: Mode, f: Filters): N {
     case 'surge':
       if (r.one === null || r.five === null || r.volume === null) return null;
       return r.one > 0 && r.five > 0 && r.volume > 1 ? r.one : 0;
-    case 'day': return r.changeRate;
-    case 'yesterday': return r.yesterday === null ? null : r.yesterday > 1 ? r.yesterday : 0;
+    case 'day':
+      return r.changeRate;
+    case 'yesterday':
+      return r.yesterday === null ? null : r.yesterday > 1 ? r.yesterday : 0;
     case 'multi':
       if (r.hits.length >= f.count) return r.hits.length;
       return r.hits.length + r.unknown.length >= f.count ? null : 0;
     default:
       if (r.unknown.includes(mode)) return null;
-      return r.hits.includes(mode) ? mode === 'price' ? r.gain : r[mode] : 0;
+      return r.hits.includes(mode) ? (mode === 'price' ? r.gain : r[mode]) : 0;
   }
 }
 
@@ -132,16 +172,25 @@ function chartFor(t: Track, now: number, f: Filters): Chart {
     path.push([second, at(t.ticks, second)?.price ?? null]);
   }
   const bars = Array.from({ length: 6 }, (_, i) =>
-    delta(at(t.ticks, now - (5 - i) * 60), at(t.ticks, now - (6 - i) * 60),
-      f.mode === 'value' ? 'value' : 'volume'));
-  return { code: t.code, path: f.mode === 'day' && t.day?.length ? [...t.day] : path, bars };
+    delta(
+      at(t.ticks, now - (5 - i) * 60),
+      at(t.ticks, now - (6 - i) * 60),
+      f.mode === 'value' ? 'value' : 'volume',
+    ),
+  );
+  if (f.mode === 'day') {
+    const live = t.day?.length ? t.day : [[now, t.ticks.at(-1)!.price] as [number, number]];
+    const earlier = t.history?.filter(([s]) => s < live[0][0]) ?? [];
+    return { code: t.code, path: [...earlier, ...live], bars };
+  }
+  return { code: t.code, path, bars };
 }
 
 export function rank(frame: Frame, settings: Filters, seq: number): Snapshot {
   const { time, source, status, cycle, asOf } = frame;
   const { mode, market } = settings;
-  const tracks = frame.tracks.filter(t => market === 'all' || t.market === market);
-  const measured = tracks.map(t => measure(t, time, settings)).filter(r => r !== null);
+  const tracks = frame.tracks.filter((t) => market === 'all' || t.market === market);
+  const measured = tracks.map((t) => measure(t, time, settings)).filter((r) => r !== null);
   let pending = tracks.length - measured.length;
   function select(m: Mode, take: number) {
     const found: Row[] = [];
@@ -150,23 +199,60 @@ export function rank(frame: Frame, settings: Filters, seq: number): Snapshot {
       if (value === null && m === mode && take === 10) pending++;
       if (value !== null && value > 0) found.push({ ...r, score: value });
     }
-    return found.sort((a, b) => b.score - a.score ||
-      (m === 'multi' ? (b.gain ?? -Infinity) - (a.gain ?? -Infinity) : 0) ||
-      (b.won ?? -1) - (a.won ?? -1) || a.code.localeCompare(b.code))
-      .slice(0, take).map((r, i) => ({ ...r, rank: i + 1 }));
+    return found
+      .sort(
+        (a, b) =>
+          b.score - a.score ||
+          (m === 'multi' ? (b.gain ?? -Infinity) - (a.gain ?? -Infinity) : 0) ||
+          (b.won ?? -1) - (a.won ?? -1) ||
+          a.code.localeCompare(b.code),
+      )
+      .slice(0, take)
+      .map((r, i) => ({ ...r, rank: i + 1 }));
   }
   const items = select(mode, 10);
   for (const item of items) {
-    const t = tracks.find(t => t.code === item.code)!;
-    item.spark = Array.from({ length: 31 }, (_, i) => at(t.ticks, time - (30 - i) * 10)?.price ?? null);
+    const t = tracks.find((t) => t.code === item.code)!;
+    item.spark = Array.from(
+      { length: 31 },
+      (_, i) => at(t.ticks, time - (30 - i) * 10)?.price ?? null,
+    );
+    if (t.history && item.spark.includes(null)) {
+      // Completed minutes are display-only. Keep rolling calculations tick-based.
+      const currentMinute = Math.floor(time / 60);
+      const byMinute = new Map(t.history.map(([s, price]) => [Math.floor(s / 60), price]));
+      item.spark = Array.from({ length: 6 }, (_, i) => {
+        const minute = currentMinute - 5 + i;
+        return at(t.ticks, time - (5 - i) * 60)?.price ?? byMinute.get(minute) ?? null;
+      });
+    }
   }
   const leaders: Snapshot['leaders'] = {};
   for (const signal of signals) leaders[signal] = select(signal, 1)[0];
-  const top = tracks.find(t => t.code === items[0]?.code);
-  const unit = mode === 'power' ? '%p' : mode === 'multi' ? '개'
-    : ['volume', 'value', 'yesterday'].includes(mode) ? '배' : '%';
+  const top = tracks.find((t) => t.code === items[0]?.code);
+  const unit =
+    mode === 'power'
+      ? '%p'
+      : mode === 'multi'
+        ? '개'
+        : ['volume', 'value', 'yesterday'].includes(mode)
+          ? '배'
+          : '%';
   return {
-    seq, time, asOf, cycle, source, status, paper:frame.paper, settings, exchange: 'U', observed: tracks.length,
-    pending, unit, items, leaders, chart: top ? chartFor(top, time, settings) : null,
+    seq,
+    time,
+    asOf,
+    cycle,
+    source,
+    status,
+    paper: frame.paper,
+    settings,
+    exchange: 'U',
+    observed: tracks.length,
+    pending,
+    unit,
+    items,
+    leaders,
+    chart: top ? chartFor(top, time, settings) : null,
   };
 }

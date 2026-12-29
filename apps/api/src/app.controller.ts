@@ -19,6 +19,8 @@ export class AppController {
 
   @Sse('rankings/stream')
   stream(@Query() query: Record<string, string>) {
-    return timer(0, 1000).pipe(map(() => ({ data: this.service.snapshot(query) })));
+    return timer(0, 1000).pipe(
+      map(() => ({ data: this.service.snapshot({ mode: 'day', ...query }) })),
+    );
   }
 }
