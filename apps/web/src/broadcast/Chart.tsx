@@ -34,7 +34,7 @@ export function Flat({ d }: { d: Diagram }) {
   const line = pathData(coords);
   const tip = coords.at(-1);
   const step = 600/d.bars.length;
-  return <svg className="flat" viewBox="0 0 600 230" preserveAspectRatio="none" aria-hidden="true">
+  return <svg className="flat" viewBox="0 0 600 230" preserveAspectRatio={d.mode === 'multi' ? 'xMidYMid meet' : 'none'} aria-hidden="true">
     <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
       <stop stopColor={d.color} stopOpacity=".6"/><stop offset="1" stopColor={d.color} stopOpacity="0"/>
     </linearGradient></defs>

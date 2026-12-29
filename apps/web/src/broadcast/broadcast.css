@@ -91,7 +91,9 @@ aside { display:grid; grid-template-rows:minmax(0, 1fr) 9.55em; gap:.85em; }
 .crown svg { fill:currentColor; }
 .ticker { color:#acb9cf; font-weight:600; font-size:.81em; white-space:nowrap; letter-spacing:.01em; }
 .heroValue { margin:.44em 0 .14em; }
-.heroValue strong { font-size:3.48em; line-height:1; font-weight:860; color:var(--accent); letter-spacing:-.055em; }
+.heroValue strong { font-size:3.48em; line-height:1.12; font-weight:860; color:var(--accent); letter-spacing:-.055em; }
+.heroValue strong.wide { font-size:2.58em; }
+.stock strong.wide { font-size:1.07em; }
 .heroValue div { display:grid; gap:.15em; text-align:right; }
 .heroValue div b { font-size:1.37em; }
 .heroValue div span { font-size:.9em; font-weight:700; }

@@ -46,11 +46,14 @@ export function read(): Options {
     source: show ? 'replay' : ['live','replay'].includes(p.source) ? p.source : 'demo',
   };
 }
-export function query(o: Options) {
+export function query(o: Options, from: number) {
   const params = new URLSearchParams();
   for (const k of Object.keys(defaults) as (keyof Filters)[]) params.set(k, String(o[k]));
   params.set('source', o.source);
-  if (o.show) params.set('show', '1');
+  if (o.show) {
+    params.set('show', '1');
+    params.set('from', String(from));
+  }
   return params.toString();
 }
 export const period = (s: number) => s < 60 ? s + '초' : s / 60 + '분';
@@ -77,7 +80,7 @@ export function detail(r: Row, f: Filters) {
     case 'volume': return pair(r.shares, r.avgShares, '주');
     case 'value': return pair(r.won, r.avgWon, '원');
     case 'yesterday': return '전일 ' + amount(r.previous, '주') + ' → ' + amount(r.cumulative, '주');
-    case 'power': return r.beforePower + '% → ' + r.strength + '%';
+    case 'power': return r.beforePower?.toFixed(2) + '% → ' + r.strength?.toFixed(2) + '%';
     case 'price': return r.base?.toLocaleString('ko-KR') + '원 → ' + r.price.toLocaleString('ko-KR') + '원';
     default: return '5분 ' + signed(r.five) + '   ·   거래량 ' + (r.volume === null ? '수집 중' : r.volume.toFixed(1) + '배');
   }

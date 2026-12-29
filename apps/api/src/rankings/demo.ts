@@ -23,8 +23,10 @@ function series(name: string, i: number): Track {
     const w = t + i * 47;
     const wave = Math.sin(w / 18) * .39 + Math.sin(w / 7) * .22
       + Math.sin(w / 2.8) * .11 + Math.sin(w * 3.7) * .065;
-    const momentum = i === 0 ? .5 + 2.55 * clamp(t - 6) + .45 * clamp((t - 10) / 5)
+    const momentum = i === 0 ? .5 + 2.55 * clamp(t - 6) + .45 * clamp(t - 12)
       : i === 1 ? -2.1 : i === 2 ? 2.79 + .1 * Math.sin(t / 3)
+      : t < 17 && i === 3 ? 3.35 + .03 * Math.sin(t)
+      : t < 17 && i === 4 ? 3.17 + .05 * Math.cos(t)
       : 3.54 - i * .106 + .18 * Math.sin(w / 4) + .09 * Math.cos(w / 7);
     const price = Math.round(t < 0
       ? base * (1 + ((t + 60) * .009 + wave) / 100)
@@ -51,7 +53,7 @@ const start = Date.UTC(2026, 11, 29, 1, 24) / 1000;
 
 // Demo and replay use a synthetic trading clock. No production data is mixed in.
 export function demoFrame(seq: number, replay: boolean): Frame {
-  const second = seq % 60;
+  const second = ((seq % 60) + 60) % 60;
   const time = start + second;
   return {
     time, asOf: time, cycle: Math.floor(seq / 60), source: replay ? 'replay' : 'demo', status: 'ready',

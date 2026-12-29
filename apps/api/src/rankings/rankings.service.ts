@@ -16,8 +16,11 @@ export class RankingsService {
     const seq = now - this.started;
     const filters = parseFilters(query);
     if (query.source === 'replay' && query.show === '1') {
-      const t = seq % 60;
+      const offset = Number(query.from);
+      const elapsed = Number.isSafeInteger(offset) && offset > 0 ? Math.max(0, now-offset) : seq;
+      const t = elapsed % 60;
       filters.mode = t < 20 ? 'price' : t < 30 ? 'volume' : t < 40 ? 'value' : t < 50 ? 'power' : 'multi';
+      return rank(demoFrame(elapsed, true), filters, seq);
     }
     if (query.source === 'live') {
       return rank(this.live.frame(now), filters, seq);

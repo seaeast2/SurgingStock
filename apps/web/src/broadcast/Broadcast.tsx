@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Activity, AudioLines, ChartNoAxesCombined, ChevronDown, ChevronUp,
   Crown, Layers3, Radio, Settings2, Timer, TrendingUp, Zap } from 'lucide-react';
 import { amount, basis, colors, detail, kst, labels, modes, period, qualities, query, read, save,
@@ -18,7 +18,8 @@ function useOptions() {
   const [o, set] = useState(read);
   const [open, showSettings] = useState(false);
   const [remaining, count] = useState(o.interval);
-  const feed = useFeed(query(o));
+  const from = useMemo(() => o.show ? Math.floor(Date.now()/1000) : 0, [o.show]);
+  const feed = useFeed(query(o, from));
   const paused = open || feed.offline || feed.frame?.status !== 'ready';
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -75,7 +76,7 @@ function Rankings({ s, moves }: { s: Snapshot; moves: FeedView['moves'] }) {
           </svg>
           <span key={r.price} className="quote">{r.price.toLocaleString('ko-KR')}</span>
           <span className={aux == null ? '' : aux < 0 ? 'down' : 'up'}>{signed(aux)}</span>
-          <strong>{score(r.score,f.mode)}</strong>
+          <strong className={score(r.score,f.mode).length > 7 ? 'wide' : ''}>{score(r.score,f.mode)}</strong>
         </div>;
       })}
       {!s.items.length && <div className="empty">{statusLabels[s.status] ||
@@ -95,7 +96,7 @@ function Spotlight({ s, top, o, flash }: {
         <b className={top.name.length > 10 ? 'long' : ''}>{top.name}</b></div>
       <div className="ticker">{top.market}　{top.code}</div>
     </div>
-    <div className="heroValue"><strong>{score(top.score,f.mode)}</strong>
+    <div className="heroValue"><strong className={score(top.score,f.mode).length > 7 ? 'wide' : ''}>{score(top.score,f.mode)}</strong>
       <div><b>{amountPrice(top.price)}</b>
         <span className={(top.changeRate ?? 0) < 0 ? 'down' : 'up'}>당일 {signed(top.changeRate)}</span></div></div>
     <div className="detail">{basis(f.mode,f)}　·　{detail(top,f)}</div>
@@ -177,7 +178,7 @@ export default function Broadcast() {
       <b><Zap fill="currentColor"/>급등 속보</b>
       {feed.events.map((e,i) => <div key={e.time+'-'+e.text}><time>{kst(e.time)}</time>{e.text}</div>)}
       {o.auto && <span><Timer/>{remaining <= 3 ? '다음  '+labels[nextMode(o)] : '자동 순환'}　{remaining}s</span>}
-      {o.show && <span>60초 시연　{(s?.seq ?? 0)%60+1}s</span>}
+      {o.show && <span>60초 시연　{(s?.time ?? 0)%60+1}s</span>}
     </footer>
     {feed.flash?.kind === 'crown' && <div key={feed.flash.id} className="streak"/>}
     {open && <Settings options={o} apply={v => {save(v); set(v); showSettings(false);}} close={() => showSettings(false)}/>}
