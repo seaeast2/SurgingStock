@@ -99,7 +99,7 @@ function measure(track: Track, now: number, f: Filters): Row | null {
     shares, won, avgShares, avgWon, volume, value, power, beforePower: prev?.power ?? null,
     strength: cur.power, yesterday: ratio(cur.volume, previous), cumulative: cur.volume, previous,
     base: selected?.price ?? null, hits: signals.filter(s => flags[s]), unknown: signals.filter(s => flags[s] === null),
-    score: 0, rank: 0,
+    score: 0, rank: 0, spark: [],
   };
 }
 
@@ -155,6 +155,10 @@ export function rank(frame: Frame, settings: Filters, seq: number): Snapshot {
       .slice(0, take).map((r, i) => ({ ...r, rank: i + 1 }));
   }
   const items = select(mode, 10);
+  for (const item of items) {
+    const t = tracks.find(t => t.code === item.code)!;
+    item.spark = Array.from({ length: 31 }, (_, i) => at(t.ticks, time - (30 - i) * 10)?.price ?? null);
+  }
   const leaders: Snapshot['leaders'] = {};
   for (const signal of signals) leaders[signal] = select(signal, 1)[0];
   const top = tracks.find(t => t.code === items[0]?.code);

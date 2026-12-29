@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import './styles.css';
 
 type Stock = {
   name: string;
@@ -16,7 +17,7 @@ export function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/rankings', { signal: controller.signal })
+    fetch('/api/rankings?mode=day&market=' + (market === '전체' ? 'all' : market), { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(response.statusText);
         const data = await response.json();
@@ -26,7 +27,7 @@ export function App() {
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, []);
+  }, [market]);
 
   const rows = stocks?.filter((stock) => market === '전체' || market === stock.market);
 
@@ -38,6 +39,7 @@ export function App() {
           <path d="m6 22 7-8 5 4 8-10m-8 0h8v8" fill="none" stroke="#0b101b" strokeWidth="3" />
         </svg>
         SurgingStock
+        <a className="broadcast-link" href="/broadcast">방송 화면 보기 ↗</a>
       </header>
       <section aria-labelledby="title">
         <h1 id="title">급등주 순위 <span>예시 데이터</span></h1>

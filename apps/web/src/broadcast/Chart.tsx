@@ -1,0 +1,76 @@
+import { colors, kst, signals, short, type Mode, type NumberOrNull, type Row, type Snapshot, type Options } from './board';
+
+export function points(values: NumberOrNull[], w: number, h: number) {
+  const ys = values.filter(n => n !== null);
+  const min = Math.min(...ys), max = Math.max(...ys);
+  return values.map((v,i) => v == null ? null : [
+    w * i / Math.max(1, values.length - 1), max === min ? h/2 : h * (max - v)/(max - min),
+  ]);
+}
+export function pathData(coords: (number[] | null)[]) {
+  return coords.map((p,i) => p ? (coords[i-1] ? 'L' : 'M') + p.join(',') : '').join(' ');
+}
+
+export function diagram(s: Snapshot, r: Row) {
+  const mode = s.settings.mode;
+  const chart = s.chart!;
+  const prices = chart.path.map(p => p[1]);
+  const valid = prices.filter(p => p != null);
+  const values = mode === 'yesterday' ? [r.previous, r.cumulative]
+    : mode === 'power' ? [r.beforePower, r.strength]
+    : mode === 'volume' || mode === 'value' ? chart.bars : [];
+  const height = Math.max(...values.map(n => n ?? 0), 1);
+  const bars = values.map(n => (n ?? 0) / height);
+  const avg = mode === 'volume' ? r.avgShares : mode === 'value' ? r.avgWon : null;
+  return { bars, average: avg == null ? null : avg / height, prices,
+    min: Math.min(...valid), max: Math.max(...valid), mode, color: colors[mode], hits: r.hits };
+}
+export type Diagram = ReturnType<typeof diagram>;
+
+export function Flat({ d }: { d: Diagram }) {
+  const coords = points(d.prices, 590, 170).map(p => p && [p[0]+4,p[1]+30]);
+  const line = pathData(coords);
+  const tip = coords.at(-1);
+  const step = 600/d.bars.length;
+  return <svg className="flat" viewBox="0 0 600 230" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop stopColor={d.color} stopOpacity=".6"/><stop offset="1" stopColor={d.color} stopOpacity="0"/>
+    </linearGradient></defs>
+    {d.mode === 'multi' ? signals.map((sig,i) =>
+      <circle key={sig} cx={300} cy={115} r={90} fill="none" strokeWidth={14}
+        stroke={d.hits.includes(sig) ? colors[sig] : '#30384a'} strokeDasharray="132 434"
+        transform={'rotate('+ (i*90 - 87) +' 300 115)'}/>)
+      : d.bars.length ? <>
+        {d.bars.map((v,i) => <rect key={i} x={step*(i+.22)} width={step*.56} y={218-v*188} height={v*188}
+          fill={d.color} opacity={i+1 === d.bars.length ? 1 : .45} rx={4}/>)}
+        {d.average !== null && <path d={'M0 '+ (218-d.average*188)+'h600'} stroke="white" strokeDasharray="8 8"/>}
+      </> : <>
+        {tip && !coords.includes(null) && <path d={line+' L594 230 H4 Z'} fill="url(#fade)"/>}
+        <path d={line} fill="none" stroke={d.color} strokeWidth={4} strokeLinejoin="round"/>
+        {tip && <circle cx={tip[0]} cy={tip[1]} r={6} fill="white"/>}
+      </>}
+  </svg>;
+}
+
+function axis(mode: Mode, s: Snapshot) {
+  if (mode === 'multi') return signals.map(h => short[h]);
+  if (mode === 'yesterday') return ['전일 동시간', '현재'];
+  if (mode === 'power') return ['1분 전', '현재'];
+  if (mode === 'volume' || mode === 'value') return ['6분 전', '직전 5분 평균 ┄', '최근 1분'];
+  const p = s.chart!.path;
+  return [kst(p[0][0]), kst(p.at(-1)![0])];
+}
+
+export function Chart({ frame, top }: { frame: Snapshot; top: Row; options: Options; burst?: number }) {
+  if (frame.chart?.code !== top.code) return null;
+  const d = diagram(frame, top);
+  return <div className="chart">
+    <Flat d={d}/>
+    {d.mode === 'multi' ? <b className="hitCount">{d.hits.length}/4</b> :
+      !d.bars.length && Number.isFinite(d.max) && <>
+        <small className="hi">고 {d.max.toLocaleString()}</small>
+        <small className="lo">저 {d.min.toLocaleString()}</small>
+      </>}
+    <div className="axis">{axis(d.mode,frame).map((v,i) => <span key={i}>{v}</span>)}</div>
+  </div>;
+}

@@ -67,6 +67,7 @@ export interface Row {
   previous: NumberOrNull;
   base: NumberOrNull;
   hits: Signal[];
+  spark: NumberOrNull[];
   unknown: Signal[];
   score: number;
   rank: number;

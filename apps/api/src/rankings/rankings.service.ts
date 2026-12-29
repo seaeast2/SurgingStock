@@ -13,6 +13,10 @@ export class RankingsService {
     const now = Math.floor(Date.now() / 1000);
     const seq = now - this.started;
     const filters = parseFilters(query);
+    if (query.source === 'replay' && query.show === '1') {
+      const t = seq % 60;
+      filters.mode = t < 20 ? 'price' : t < 30 ? 'volume' : t < 40 ? 'value' : t < 50 ? 'power' : 'multi';
+    }
     if (query.source === 'live') {
       return rank({ source: 'live', status: 'unconfigured', time: now, asOf: null,
         cycle: 0, tracks: [] }, filters, seq);

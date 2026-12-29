@@ -1,10 +1,11 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
-import './styles.css';
+const Page = /^\/broadcast\/?$/.test(location.pathname)
+  ? lazy(() => import('./broadcast/Broadcast'))
+  : lazy(() => import('./App').then(m => ({ default: m.App })));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Suspense fallback={null}><Page /></Suspense>
   </StrictMode>,
 );
