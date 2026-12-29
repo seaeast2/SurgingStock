@@ -1,4 +1,6 @@
+import { lazy, Suspense } from 'react';
 import { colors, kst, signals, short, type Mode, type NumberOrNull, type Row, type Snapshot, type Options } from './board';
+const LightStage = lazy(() => import('./scene/LightStage'));
 
 export function points(values: NumberOrNull[], w: number, h: number) {
   const ys = values.filter(n => n !== null);
@@ -61,11 +63,15 @@ function axis(mode: Mode, s: Snapshot) {
   return [kst(p[0][0]), kst(p.at(-1)![0])];
 }
 
-export function Chart({ frame, top }: { frame: Snapshot; top: Row; options: Options; burst?: number }) {
+export function Chart({ frame, top, options, burst }: { frame: Snapshot; top: Row; options: Options; burst?: number }) {
   if (frame.chart?.code !== top.code) return null;
   const d = diagram(frame, top);
   return <div className="chart">
-    <Flat d={d}/>
+    {options.quality === 'flat' || matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? <Flat d={d}/> : <Suspense fallback={<Flat d={d}/>}>
+        <LightStage d={d} volume={top.volume ?? 0} quality={options.quality}
+          fps={options.fps} burst={burst} fallback={<Flat d={d}/>}/>
+      </Suspense>}
     {d.mode === 'multi' ? <b className="hitCount">{d.hits.length}/4</b> :
       !d.bars.length && Number.isFinite(d.max) && <>
         <small className="hi">고 {d.max.toLocaleString()}</small>

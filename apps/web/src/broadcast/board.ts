@@ -78,8 +78,8 @@ export function detail(r: Row, f: Filters) {
     case 'value': return pair(r.won, r.avgWon, '원');
     case 'yesterday': return '전일 ' + amount(r.previous, '주') + ' → ' + amount(r.cumulative, '주');
     case 'power': return r.beforePower + '% → ' + r.strength + '%';
-    case 'price': return amount(r.base, '원') + ' → ' + amount(r.price, '원');
-    default: return '5분 ' + signed(r.five) + '   ·   거래량 ' + (r.volume?.toFixed(1) ?? '—') + '배';
+    case 'price': return r.base?.toLocaleString('ko-KR') + '원 → ' + r.price.toLocaleString('ko-KR') + '원';
+    default: return '5분 ' + signed(r.five) + '   ·   거래량 ' + (r.volume === null ? '수집 중' : r.volume.toFixed(1) + '배');
   }
 }
 const clock = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hourCycle: 'h23',
