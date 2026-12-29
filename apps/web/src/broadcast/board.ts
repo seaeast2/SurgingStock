@@ -129,7 +129,7 @@ export function amount(n: NumberOrNull, unit: string) {
         : Math.round(n).toLocaleString('ko-KR')) + unit
   );
 }
-export function detail(r: Row, f: Filters) {
+export function detail(r: Row, f: Filters, pending = '수집 중') {
   const pair = (a: NumberOrNull, b: NumberOrNull, u: string) =>
     amount(a, u) + ' / 평균 ' + amount(b, u);
   switch (f.mode) {
@@ -150,7 +150,7 @@ export function detail(r: Row, f: Filters) {
         '5분 ' +
         signed(r.five) +
         '   ·   거래량 ' +
-        (r.volume === null ? '수집 중' : r.volume.toFixed(1) + '배')
+        (r.volume === null ? pending : r.volume.toFixed(1) + '배')
       );
   }
 }

@@ -31,6 +31,7 @@ export interface Track {
 }
 export interface Frame {
   paper?: boolean;
+  asOfKind?: Snapshot['asOfKind'];
   time: number;
   asOf: N;
   cycle: number;
@@ -242,6 +243,7 @@ export function rank(frame: Frame, settings: Filters, seq: number): Snapshot {
     seq,
     time,
     asOf,
+    asOfKind: frame.asOfKind,
     cycle,
     source,
     status,

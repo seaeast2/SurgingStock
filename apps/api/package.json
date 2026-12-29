@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsc && concurrently -k \"tsc --watch --preserveWatchOutput\" \"node --watch dist/main.js\"",
     "build": "tsc",
+    "test": "npm run build && node --test test/live.test.mjs",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit"
   },

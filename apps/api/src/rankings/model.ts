@@ -15,7 +15,15 @@ export type Signal = (typeof signals)[number];
 export const periods = [30, 60, 180, 300, 900];
 export type Market = 'KOSPI' | 'KOSDAQ';
 export type Feed = 'demo' | 'live' | 'replay';
-export type Status = 'ready' | 'waiting' | 'delayed' | 'closed' | 'unconfigured';
+export type Status =
+  | 'ready'
+  | 'waiting'
+  | 'delayed'
+  | 'auction'
+  | 'opening'
+  | 'intermission'
+  | 'closed'
+  | 'unconfigured';
 
 export interface Filters {
   mode: Mode;
@@ -97,6 +105,7 @@ export interface Chart {
 }
 export interface Snapshot {
   paper?: boolean;
+  asOfKind?: 'quote' | 'trade';
   source: Feed;
   status: Status;
   seq: number;

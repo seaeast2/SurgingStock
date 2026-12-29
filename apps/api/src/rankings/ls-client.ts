@@ -82,7 +82,15 @@ export class LsClient {
     return this.token;
   }
 
-  async rows(tr: TR | 't8452', code = '', date = ''): Promise<Fields[]> {
+  async rows(tr: TR): Promise<Fields[]> {
+    return (await this.request(tr)).rows;
+  }
+
+  async chart(code: string, date: string) {
+    return this.request('t8452', code, date);
+  }
+
+  private async request(tr: TR | 't8452', code = '', date = '') {
     const token = await this.bearer();
     const master = tr === 't8430';
     const common = {
@@ -137,6 +145,6 @@ export class LsClient {
       if (/token|토큰/i.test(String(data.rsp_msg))) this.invalidate();
       throw new Error(tr + ' invalid result');
     }
-    return rows as Fields[];
+    return { rows: rows as Fields[], header: data[tr + 'OutBlock'] as Fields | undefined };
   }
 }

@@ -46,10 +46,15 @@ const statusLabels = {
   ready: '',
   waiting: '시세 수집 중',
   unconfigured: '실시간 연결 미설정',
+  auction: '종가 단일가',
+  opening: '시가 대기',
+  intermission: '정규장 마감',
   closed: '장 마감',
   delayed: '시세 지연',
 };
 const nextMode = (o: Options) => o.rotation[(o.rotation.indexOf(o.mode) + 1) % o.rotation.length];
+const pendingLabel = (s: Snapshot) =>
+  s.status === 'ready' || s.status === 'waiting' ? '수집 중' : '이력 부족';
 
 type View = 'list' | 'graph';
 
@@ -146,7 +151,7 @@ function Spotlight({
         </div>
       </div>
       <div className="detail">
-        {basis(f.mode, f)}　·　{detail(top, f)}
+        {basis(f.mode, f)}　·　{detail(top, f, pendingLabel(s))}
       </div>
       <Chart frame={s} top={top} options={o} burst={flash?.id} />
       <div className="stats">
@@ -157,7 +162,7 @@ function Spotlight({
               <small>{sig === 'price' ? period(f.period) : short[sig]}</small>
               <b>
                 {n == null
-                  ? '수집 중'
+                  ? pendingLabel(s)
                   : sig === 'price'
                     ? signed(n)
                     : sig === 'power'
@@ -215,6 +220,8 @@ export default function Broadcast() {
   const top = s?.items[0];
   const state = feed.offline ? '연결 지연' : s ? statusLabels[s.status] : '연결 중';
   const source = s?.source ?? o.source;
+  const canShowDay =
+    source === 'live' && !!s?.observed && !feed.offline && (f.mode !== 'day' || f.rising);
   useEffect(() => {
     document.title = 'SurgingStock · 급등주 방송';
   }, []);
@@ -283,10 +290,24 @@ export default function Broadcast() {
             </h1>
             <span className="criteria">{basis(f.mode, f)}</span>
             <span className="coverage">
-              통합　·　관찰 {s?.observed ?? 0}종목{s?.pending ? '　수집 중 ' + s.pending : ''}
+              통합　·　관찰 {s?.observed ?? 0}종목
+              {s?.pending ? '　' + pendingLabel(s) + ' ' + s.pending : ''}
             </span>
           </div>
-          {!s || !top ? (
+          {!top && canShowDay ? (
+            <div className="empty liveEmpty">
+              <strong>
+                {s.pending ? '비교할 체결 이력이 부족합니다' : '조건을 충족한 종목이 없습니다'}
+              </strong>
+              <span>
+                {f.rising ? '가격 상승 필터를 해제하고 ' : 'LS 순위 조회로 '}
+                오늘 상승률을 볼 수 있습니다.
+              </span>
+              <button onClick={() => set({ ...o, mode: 'day', auto: false, rising: false })}>
+                오늘 상승률 보기
+              </button>
+            </div>
+          ) : !s || !top ? (
             <div className="empty">
               {state || (s?.pending ? '비교 구간 수집 중' : '조건을 충족한 종목이 없습니다')}
             </div>
@@ -310,6 +331,12 @@ export default function Broadcast() {
           <Zap fill="currentColor" />
           급등 속보
         </b>
+        {s?.source === 'live' && !feed.offline && s.status !== 'ready' && top && (
+          <div>
+            {labels[f.mode]}　·　{s.asOfKind === 'quote' ? 'LS 조회' : '마지막 체결'}{' '}
+            {kst(s.asOf ?? 0)} 기준
+          </div>
+        )}
         {feed.events.map((e, i) => (
           <div key={e.time + '-' + e.text}>
             <time>{kst(e.time)}</time>

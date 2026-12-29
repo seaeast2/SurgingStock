@@ -24,7 +24,7 @@ export class RankingsService {
       return rank(demoFrame(elapsed, true), filters, seq);
     }
     if (query.source === 'live') {
-      const snapshot = rank(this.live.frame(now), filters, seq);
+      const snapshot = rank(this.live.frame(now, filters.mode === 'day'), filters, seq);
       void this.live.loadChart(
         snapshot.items.map((r) => r.code),
         now,
