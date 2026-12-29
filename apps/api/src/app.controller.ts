@@ -19,8 +19,25 @@ export class AppController {
 
   @Sse('rankings/stream')
   stream(@Query() query: Record<string, string>) {
+    const filters = { mode: 'day', ...query };
+    const interval = Number(query.rollInterval);
+    const rolling = Number.isSafeInteger(interval) && interval >= 1;
+    // Each viewer advances independently on the existing one-second stream.
+    let index = 0;
+    let elapsed = 0;
     return timer(0, 1000).pipe(
-      map(() => ({ data: this.service.snapshot({ mode: 'day', ...query }) })),
+      map(() => {
+        const data = this.service.snapshot(filters, rolling ? index : query.focus);
+        if (rolling) {
+          const size = data.items.length;
+          if (index >= size) index = elapsed = 0;
+          if (size && ++elapsed >= interval) {
+            index = (index + 1) % size;
+            elapsed = 0;
+          }
+        }
+        return { data };
+      }),
     );
   }
 }

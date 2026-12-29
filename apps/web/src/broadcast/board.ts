@@ -30,6 +30,8 @@ export interface Options extends Filters {
   fps: number;
   rotation: Mode[];
   interval: number;
+  rolling: boolean;
+  rollInterval: number;
   auto: boolean;
   padding: number;
   show: boolean;
@@ -43,6 +45,8 @@ export const initial: Options = {
   fps: 30,
   auto: false,
   interval: 20,
+  rolling: false,
+  rollInterval: 5,
   padding: 5,
   rotation: ['price', 'volume', 'value', 'power', 'multi'],
   show: false,
@@ -72,6 +76,7 @@ export function read(): Options {
         .filter((s): s is Mode => modes.includes(s as Mode)),
     ),
   ];
+  const rollInterval = Number(p.rollInterval);
   const show = String(p.show) === 'true' || p.show === '1';
   return {
     ...parseFilters(p),
@@ -79,6 +84,9 @@ export function read(): Options {
     interval: Math.min(300, Math.max(5, Number(p.interval) || 20)),
     padding: Math.min(9, Math.max(1, Number(p.padding) || 5)),
     fps: Number(p.fps) === 60 ? 60 : 30,
+    rolling: String(p.rolling) === 'true',
+    rollInterval:
+      Number.isSafeInteger(rollInterval) && rollInterval >= 1 ? rollInterval : initial.rollInterval,
     auto: !show && String(p.auto) === 'true',
     show,
     quality: qualities.includes(p.quality) ? p.quality : 'high',

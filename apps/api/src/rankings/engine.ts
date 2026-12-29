@@ -187,7 +187,12 @@ function chartFor(t: Track, now: number, f: Filters): Chart {
   return { code: t.code, path, bars };
 }
 
-export function rank(frame: Frame, settings: Filters, seq: number): Snapshot {
+export function rank(
+  frame: Frame,
+  settings: Filters,
+  seq: number,
+  focus?: string | number,
+): Snapshot {
   const { time, source, status, cycle, asOf } = frame;
   const { mode, market } = settings;
   const tracks = frame.tracks.filter((t) => market === 'all' || t.market === market);
@@ -230,7 +235,9 @@ export function rank(frame: Frame, settings: Filters, seq: number): Snapshot {
   }
   const leaders: Snapshot['leaders'] = {};
   for (const signal of signals) leaders[signal] = select(signal, 1)[0];
-  const top = tracks.find((t) => t.code === items[0]?.code);
+  const focused =
+    (typeof focus === 'number' ? items[focus] : items.find((r) => r.code === focus)) ?? items[0];
+  const chartTrack = tracks.find((t) => t.code === focused?.code);
   const unit =
     mode === 'power'
       ? '%p'
@@ -255,6 +262,6 @@ export function rank(frame: Frame, settings: Filters, seq: number): Snapshot {
     unit,
     items,
     leaders,
-    chart: top ? chartFor(top, time, settings) : null,
+    chart: chartTrack ? chartFor(chartTrack, time, settings) : null,
   };
 }

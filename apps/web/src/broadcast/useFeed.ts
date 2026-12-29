@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { labels, score, short, type Snapshot } from './board';
 
 export interface EventLine {
@@ -16,21 +16,35 @@ interface Display {
 
 const empty = (key: string): Display => ({ key, offline: false, moves: {}, events: [] });
 
-export function useFeed(key: string) {
+export function useFeed(key: string, focus?: string, rollInterval?: number) {
   const [display, setDisplay] = useState<Display>(() => empty(key));
+  const previous = useRef(display);
   useEffect(() => {
+    // Switching the chart keeps the board, rank changes and news ticker intact.
+    const params = new URLSearchParams(key);
+    if (rollInterval) params.set('rollInterval', String(rollInterval));
+    else if (focus) params.set('focus', focus);
+    const query = params.toString();
+    let state = previous.current.key === key ? previous.current : empty(key);
+    let prev = state.frame;
     let active = true;
-    let prev: Snapshot | undefined;
+    let received = false;
     let last = Date.now();
     let candidate = '',
       lastCrown = -Infinity;
     const abort = new AbortController();
-    const stream = new EventSource('/api/rankings/stream?' + key);
-    let state = empty(key);
+    const stream = new EventSource('/api/rankings/stream?' + query);
     const accept = (frame: Snapshot) => {
       if (!active) return;
+      received = true;
       last = Date.now();
-      if (prev && frame.seq <= prev.seq) return;
+      if (prev && frame.seq < prev.seq) return;
+      if (prev && frame.seq === prev.seq) {
+        prev = frame;
+        state = { ...state, frame, offline: false };
+        setDisplay(state);
+        return;
+      }
       const top = frame.items[0];
       const old = prev?.items[0];
       const mode = frame.settings.mode;
@@ -112,10 +126,10 @@ export function useFeed(key: string) {
     stream.onerror = () => {
       prev = undefined;
     };
-    fetch('/api/rankings?' + key, { signal: abort.signal })
+    fetch('/api/rankings?' + query, { signal: abort.signal })
       .then((res) => (res.ok ? res.json() : undefined))
       .then((frame) => {
-        if (frame && !prev) accept(frame);
+        if (frame && !received) accept(frame);
       })
       .catch(() => {
         /* EventSource retries independently. */
@@ -128,11 +142,12 @@ export function useFeed(key: string) {
       }
     }, 500);
     return () => {
+      previous.current = state;
       active = false;
       abort.abort();
       stream.close();
       clearInterval(watch);
     };
-  }, [key]);
+  }, [key, focus, rollInterval]);
   return display.key === key ? display : empty(key);
 }

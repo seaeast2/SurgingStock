@@ -1,11 +1,70 @@
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { labels, period, score, signed, type Snapshot } from './board';
+import { labels, period, score, signed, type Row, type Snapshot } from './board';
 import { pathData, points } from './Chart';
 import type { useFeed } from './useFeed';
 
 type RankMoves = ReturnType<typeof useFeed>['moves'];
-type RankingProps = { s: Snapshot; moves: RankMoves };
+type Selection = { selected?: string; onSelect: (code: string) => void };
+type RankingProps = { s: Snapshot; moves: RankMoves } & Selection;
+
+// Offset each row from its new slot back to its previous slot before the browser paints.
+function useRankSwap<T extends HTMLElement>(frame: Snapshot) {
+  const container = useRef<T>(null);
+  const previous = useRef(frame);
+  useLayoutEffect(() => {
+    const before = previous.current;
+    previous.current = frame;
+    const list = container.current;
+    if (
+      !list ||
+      before === frame ||
+      before.cycle !== frame.cycle ||
+      before.settings.mode !== frame.settings.mode ||
+      (list.closest('[data-motion="auto"]') && matchMedia('(prefers-reduced-motion: reduce)').matches)
+    ) return;
+
+    const ranks = new Map(before.items.map((r) => [r.code, r.rank]));
+    frame.items.forEach(({ code, rank }, i) => {
+      const old = ranks.get(code);
+      if (!old || old === rank) return;
+      const row = list.children[i];
+      const delta = old - rank;
+      const rising = delta > 0;
+      const zIndex = 20 + delta;
+      // Opposite, shallow arcs keep the rising stock in front during the crossing.
+      row.animate(
+        [
+          { translate: '0 ' + delta * 100 + '%', zIndex },
+          { backgroundColor: '#101c30', offset: 0.22 },
+          {
+            translate: (rising ? '0.32em ' : '-0.32em ') + delta * 50 + '%',
+            opacity: rising ? 1 : 0.72,
+            backgroundColor: '#101c30',
+          },
+          { backgroundColor: '#101c30', offset: 0.78 },
+          { translate: '0 0', zIndex },
+        ],
+        { duration: 600, easing: 'cubic-bezier(0.38, 0, 0.28, 1)' },
+      );
+    });
+  }, [frame]);
+  return container;
+}
+
+function SelectStock({ row, selected, onSelect }: { row: Row } & Selection) {
+  const active = selected === row.code;
+  return (
+    <button
+      type="button"
+      className="selectStock"
+      aria-label={row.rank + '위 ' + row.name + ' 상세 정보'}
+      aria-pressed={active}
+      title={active ? '선택 해제 · 1위 자동 표시' : row.name + ' · ' + row.code + ' 상세 보기'}
+      onClick={() => onSelect(row.code)}
+    />
+  );
+}
 
 function RankChange({ step }: { step?: number | 'NEW' }) {
   return (
@@ -24,7 +83,8 @@ function RankChange({ step }: { step?: number | 'NEW' }) {
   );
 }
 
-export function ListRankings({ s, moves }: RankingProps) {
+export function ListRankings({ s, moves, ...selection }: RankingProps) {
+  const rows = useRankSwap<HTMLDivElement>(s);
   const f = s.settings;
   const prices = ['day', 'price', 'surge'].includes(f.mode);
   return (
@@ -52,7 +112,7 @@ export function ListRankings({ s, moves }: RankingProps) {
           <ChevronDown />
         </span>
       </div>
-      <div className="rows">
+      <div className="rows" ref={rows}>
         {s.items.map((r, i) => {
           const step = moves[r.code]?.step;
           const aux = prices && f.mode !== 'day' ? r.changeRate : r.gain;
@@ -90,6 +150,7 @@ export function ListRankings({ s, moves }: RankingProps) {
               <strong className={score(r.score, f.mode).length > 7 ? 'wide' : ''}>
                 {score(r.score, f.mode)}
               </strong>
+              <SelectStock row={r} {...selection} />
             </div>
           );
         })}
@@ -128,7 +189,8 @@ function scaleTicks(max: number) {
   );
 }
 
-export function GraphRankings({ s, moves }: RankingProps) {
+export function GraphRankings({ s, moves, ...selection }: RankingProps) {
+  const rows = useRankSwap<HTMLOListElement>(s);
   const { mode } = s.settings;
   const max = mode === 'multi' ? 4 : s.items[0].score;
   const position = (value: number) => (100 * value) / max + '%';
@@ -153,7 +215,7 @@ export function GraphRankings({ s, moves }: RankingProps) {
             </span>
           ))}
         </div>
-        <ol aria-label={labels[mode] + ' 그래프 순위'}>
+        <ol ref={rows} aria-label={labels[mode] + ' 그래프 순위'}>
           {s.items.map((r) => {
             const step = moves[r.code]?.step;
             const value = score(r.score, mode);
@@ -187,6 +249,7 @@ export function GraphRankings({ s, moves }: RankingProps) {
                     </div>
                   </div>
                 </div>
+                <SelectStock row={r} {...selection} />
               </li>
             );
           })}

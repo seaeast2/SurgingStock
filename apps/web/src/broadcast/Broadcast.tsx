@@ -7,10 +7,15 @@ import {
   Crown,
   Layers3,
   ListOrdered,
+  Pause,
+  Pin,
+  Play,
+  Repeat2,
   Radio,
   Settings2,
   Timer,
   TrendingUp,
+  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -72,13 +77,24 @@ function useOptions() {
   const [open, showSettings] = useState(false);
   const [remaining, count] = useState(o.interval);
   const from = useMemo(() => (o.show ? Math.floor(Date.now() / 1000) : 0), [o.show]);
-  const feed = useFeed(query(o, from));
+  const [selected, setSelected] = useState<string>();
+  const feed = useFeed(query(o, from), selected, o.rolling ? o.rollInterval : undefined);
+  const code = o.rolling ? feed.frame?.chart?.code : selected;
+  const focused = feed.frame?.items.find((r) => r.code === code);
+  function select(code?: string) {
+    setSelected(code);
+    set((prev) => (prev.rolling ? { ...prev, rolling: false } : prev));
+  }
+  useEffect(() => {
+    if (o.rolling || !focused) setSelected(undefined);
+  }, [o.rolling, focused]);
   const paused = open || feed.offline || feed.frame?.status !== 'ready';
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (open || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
       const k = e.key.toLowerCase();
-      if (k === 'h') showSettings(true);
+      if (k === 'escape') select(undefined);
+      else if (k === 'h') showSettings(true);
       else if (k === 'g' || e.code === 'KeyG') chooseView(view === 'list' ? 'graph' : 'list');
       else if (k === 'r') set((old) => ({ ...old, show: false, auto: !old.auto }));
       else if (k === 'q')
@@ -105,7 +121,7 @@ function useOptions() {
     }, 1000);
     return () => clearInterval(timer);
   }, [o, paused]);
-  return { o, set, feed, open, showSettings, remaining, view, chooseView };
+  return { o, set, feed, open, showSettings, remaining, view, chooseView, focused, select };
 }
 
 type FeedView = ReturnType<typeof useFeed>;
@@ -115,11 +131,13 @@ function Spotlight({
   top,
   o,
   flash,
+  onClear,
 }: {
   s: Snapshot;
   top: Row;
   o: Options;
   flash: FeedView['flash'];
+  onClear?: () => void;
 }) {
   const f = s.settings;
   const value = score(top.score, f.mode);
@@ -131,10 +149,20 @@ function Spotlight({
       {flash && <div key={flash.id} className={'burst ' + flash.kind} />}
       <div className="hero">
         <div className="heroName">
-          <span className="crown">
-            <Crown />
-            1위
-          </span>
+          {onClear ? (
+            <button
+              className="crown pinned"
+              onClick={onClear}
+              title="선택 해제 · 1위 자동 표시 (Esc)"
+              aria-label="선택 해제하고 1위 보기"
+            >
+              {o.rolling ? <Repeat2 /> : <Pin />} {top.rank}위 <X />
+            </button>
+          ) : (
+            <span className="crown">
+              <Crown /> 1위
+            </span>
+          )}
           <b className={top.name.length > 10 ? 'long' : ''}>{top.name}</b>
         </div>
         <div className="ticker">
@@ -213,11 +241,16 @@ function Leaders({ s }: { s: Snapshot }) {
 }
 
 export default function Broadcast() {
-  const { o, set, feed, open, showSettings, remaining, view, chooseView } = useOptions();
+  const { o, set, feed, open, showSettings, remaining, view, chooseView, focused, select } =
+    useOptions();
   const graph = view === 'graph';
   const s = feed.frame;
   const f = s?.settings ?? o;
-  const top = s?.items[0];
+  const top = focused ?? s?.items[0];
+  const selection = {
+    selected: focused?.code,
+    onSelect: (code: string) => select(!o.rolling && focused?.code === code ? undefined : code),
+  };
   const state = feed.offline ? '연결 지연' : s ? statusLabels[s.status] : '연결 중';
   const source = s?.source ?? o.source;
   const canShowDay =
@@ -254,6 +287,14 @@ export default function Broadcast() {
             <ChartBar /> 그래프
           </button>
         </div>
+        <button
+          className="rolling"
+          aria-pressed={o.rolling}
+          title={o.rolling ? '종목 롤링 끄기' : '1위부터 ' + o.rollInterval + '초 간격으로 롤링'}
+          onClick={() => set({ ...o, rolling: !o.rolling })}
+        >
+          {o.rolling ? <Pause /> : <Play />} 롤링
+        </button>
         <div className="readout">
           {state && <span className="warning">{state}</span>}
           <span className={'flag ' + (source === 'live' && !state ? 'on' : '')}>
@@ -312,14 +353,20 @@ export default function Broadcast() {
               {state || (s?.pending ? '비교 구간 수집 중' : '조건을 충족한 종목이 없습니다')}
             </div>
           ) : graph ? (
-            <GraphRankings key={f.mode + s.cycle} s={s} moves={feed.moves} />
+            <GraphRankings key={f.mode + s.cycle} s={s} moves={feed.moves} {...selection} />
           ) : (
-            <ListRankings s={s} moves={feed.moves} />
+            <ListRankings s={s} moves={feed.moves} {...selection} />
           )}
         </section>
         <aside>
           {s && top ? (
-            <Spotlight s={s} top={top} o={o} flash={feed.flash} />
+            <Spotlight
+              s={s}
+              top={top}
+              o={o}
+              flash={feed.flash?.code === top.code ? feed.flash : undefined}
+              onClear={focused ? () => select(undefined) : undefined}
+            />
           ) : (
             <div className="focus empty">{state || '선두 종목 대기 중'}</div>
           )}

@@ -176,7 +176,7 @@ export function Chart({
   options: Options;
   burst?: number;
 }) {
-  if (frame.chart?.code !== top.code) return null;
+  if (frame.chart?.code !== top.code) return <div className="chart" aria-busy="true" />;
   const d = diagram(frame, top);
   return (
     <div className="chart">

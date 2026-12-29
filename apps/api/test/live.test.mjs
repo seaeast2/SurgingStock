@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { AppController } from '../dist/app.controller.js';
+import { firstValueFrom, take, toArray } from 'rxjs';
+import { RankingsService } from '../dist/rankings/rankings.service.js';
 import { rank } from '../dist/rankings/engine.js';
 import { LiveService } from '../dist/rankings/live.service.js';
 import { defaults } from '../dist/rankings/model.js';
@@ -99,4 +102,43 @@ test('daily board uses LS quotes without populating rolling metrics or erasing t
   assert.equal(feed.frame(now).asOf, trade.time);
   assert.equal(feed.frame(now).asOfKind, 'trade');
   assert.deepEqual(feed.frame(now).tracks[0].ticks, [trade]);
+});
+
+test('focus follows a listed code without reordering the board or requesting unlisted charts', () => {
+  const now = at('15:26:00');
+  const feed = offlineFeed();
+  feed.lastRest = now;
+  const rows = Array.from({ length: 11 }, (_, i) => ({
+    shcode: String(910001 + i), price: 11000 - 100 * i, diff: 12 - i,
+  }));
+  for (const row of rows) feed.master.set(row.shcode, 'KOSPI');
+  feed.pools.set('t1441', { time: now, rows });
+  feed.reconcile();
+  let candidates;
+  const service = new RankingsService({
+    frame: () => feed.frame(now, true),
+    loadChart: (codes) => { candidates = codes; },
+  });
+  const board = (focus) => service.snapshot({ source: 'live', mode: 'day', focus });
+  const first = board();
+  const selected = board('910003');
+  assert.deepEqual(selected.items, first.items);
+  assert.equal(selected.chart.code, '910003');
+  assert.equal(selected.chart.path.at(-1)[1], selected.items[2].price);
+  assert.equal(candidates[0], '910003');
+  assert.equal(candidates.length, 10);
+  assert.equal(board('910011').chart.code, first.items[0].code);
+  assert.ok(!candidates.includes('910011'));
+  assert.equal(board().chart.code, first.items[0].code);
+});
+
+test('one-second rolling wraps at the last available rank and handles an empty board', async () => {
+  const sizes = [0, 2, 2, 2];
+  const controller = new AppController({
+    snapshot: (_, index) => ({ index, items: Array(sizes.shift()) }),
+  });
+  const frames = await firstValueFrom(
+    controller.stream({ rollInterval: '1' }).pipe(take(4), toArray()),
+  );
+  assert.deepEqual(frames.map(({ data }) => data.index), [0, 0, 1, 0]);
 });

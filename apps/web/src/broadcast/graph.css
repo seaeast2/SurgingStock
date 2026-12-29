@@ -121,7 +121,16 @@
   height: 10%;
   display: flex;
   align-items: center;
-  transition: transform var(--timing);
+  border-radius: 0.4em 0 0 0.4em;
+}
+/* Carry the moving row's backdrop behind the values beyond the end of the bar. */
+.racePlot li::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(-1 * var(--tail)) 0 100%;
+  background-color: inherit;
+  border-radius: 0 0.4em 0.4em 0;
+  z-index: -1;
 }
 .raceBar {
   width: var(--length);
@@ -135,11 +144,6 @@
     inset 0 0 0 1px #ffffff25,
     inset -0.17em 0 0 #ffffff80,
     0 0.14em 0.4em #03061366;
-}
-@starting-style {
-  .raceBar {
-    width: 0;
-  }
 }
 .racePlot li[data-place='1'] .raceBar {
   box-shadow:

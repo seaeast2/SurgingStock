@@ -11,7 +11,8 @@ const fields = [
   ['power', '체결강도 변화 (%p)', 1, 0, 10000],
   ['count', '동시 충족 개수', 1, 2, 4],
   ['padding', '화면 여백 (%)', 1, 1, 9],
-  ['interval', '자동 순환 간격 (초)', 1, 5, 300],
+  ['interval', '지표 순환 간격 (초)', 1, 5, 300],
+  ['rollInterval', '종목 롤링 간격 (초)', 1, 1, Number.MAX_SAFE_INTEGER],
 ] as const;
 
 export default function Settings({
@@ -155,7 +156,15 @@ export default function Settings({
               checked={draft.auto}
               onChange={(e) => patch({ auto: e.target.checked, show: false })}
             />{' '}
-            자동 순환
+            지표 자동 순환
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={draft.rolling}
+              onChange={(e) => patch({ rolling: e.target.checked })}
+            />{' '}
+            종목 롤링 (1~10위)
           </label>
         </div>
         <small>순환 순서 · 버튼으로 선택, 화살표로 앞으로 이동</small>

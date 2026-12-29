@@ -10,7 +10,10 @@ async function bootstrap() {
   const envFile = resolve(import.meta.dirname, '../.env');
   if (existsSync(envFile)) process.loadEnvFile(envFile);
 
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // Long-lived ranking streams must not block server restarts.
+    forceCloseConnections: true,
+  });
   app.enableShutdownHooks();
   app.setGlobalPrefix('api');
   const webRoot = resolve(import.meta.dirname, '../../web/dist');
