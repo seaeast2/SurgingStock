@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { colors, kst, signals, short, type Mode, type NumberOrNull, type Row, type Snapshot, type Options } from './board';
 const LightStage = lazy(() => import('./scene/LightStage'));
+const monitor = new URLSearchParams(location.search).get('monitor') === '1';
 
 export function points(values: NumberOrNull[], w: number, h: number) {
   const ys = values.filter(n => n !== null);
@@ -35,21 +36,38 @@ export function Flat({ d }: { d: Diagram }) {
   const tip = coords.at(-1);
   const step = 600/d.bars.length;
   return <svg className="flat" viewBox="0 0 600 230" preserveAspectRatio={d.mode === 'multi' ? 'xMidYMid meet' : 'none'} aria-hidden="true">
-    <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-      <stop stopColor={d.color} stopOpacity=".6"/><stop offset="1" stopColor={d.color} stopOpacity="0"/>
-    </linearGradient></defs>
+    <defs>
+      <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+        <stop stopColor={d.color} stopOpacity=".64"/><stop offset="1" stopColor={d.color} stopOpacity="0"/>
+      </linearGradient>
+      <linearGradient id="column" x1="0" y1="0" x2="0" y2="1">
+        <stop stopColor="#fff"/><stop offset=".045" stopColor={d.color}/>
+        <stop offset="1" stopColor={d.color} stopOpacity=".18"/>
+      </linearGradient>
+      <radialGradient id="beacon">
+        <stop stopColor="white"/><stop offset=".16" stopColor={d.color}/>
+        <stop offset="1" stopColor={d.color} stopOpacity="0"/>
+      </radialGradient>
+    </defs>
     {d.mode === 'multi' ? signals.map((sig,i) =>
-      <circle key={sig} cx={300} cy={115} r={90} fill="none" strokeWidth={14}
+      <circle key={sig} cx={300} cy={115} r={90} fill="none" strokeWidth={16}
+        style={d.hits.includes(sig) ? { filter:'drop-shadow(0 0 6px '+colors[sig]+'88)' } : undefined}
         stroke={d.hits.includes(sig) ? colors[sig] : '#30384a'} strokeDasharray="132 434"
         transform={'rotate('+ (i*90 - 87) +' 300 115)'}/>)
       : d.bars.length ? <>
         {d.bars.map((v,i) => <rect key={i} x={step*(i+.22)} width={step*.56} y={218-v*188} height={v*188}
-          fill={d.color} opacity={i+1 === d.bars.length ? 1 : .45} rx={4}/>)}
+          fill="url(#column)" opacity={i+1 === d.bars.length ? 1 : .55} rx={4}/>)}
         {d.average !== null && <path d={'M0 '+ (218-d.average*188)+'h600'} stroke="white" strokeDasharray="8 8"/>}
       </> : <>
         {tip && !coords.includes(null) && <path d={line+' L594 230 H4 Z'} fill="url(#fade)"/>}
-        <path d={line} fill="none" stroke={d.color} strokeWidth={4} strokeLinejoin="round"/>
-        {tip && <circle cx={tip[0]} cy={tip[1]} r={6} fill="white"/>}
+        <path d={line} fill="none" stroke={d.color} strokeWidth={5} strokeLinejoin="round"
+          style={{filter:'drop-shadow(0 0 6px '+d.color+')'}}/>
+        <path d={line} fill="none" stroke="#fff" opacity=".8" strokeWidth={1.3}/>
+        {tip && <g transform={'translate(' + tip.join(' ') + ')'}>
+          <circle className="beacon" r={32} fill="url(#beacon)"/>
+          <circle r={11} fill="none" stroke="white" opacity=".7"/>
+          <circle r={6} fill="white"/>
+        </g>}
       </>}
   </svg>;
 }
@@ -67,10 +85,10 @@ export function Chart({ frame, top, options, burst }: { frame: Snapshot; top: Ro
   if (frame.chart?.code !== top.code) return null;
   const d = diagram(frame, top);
   return <div className="chart">
-    {options.quality === 'flat' || matchMedia('(prefers-reduced-motion: reduce)').matches
-      ? <Flat d={d}/> : <Suspense fallback={<Flat d={d}/>}>
+    {options.quality === 'flat' || (options.motion === 'auto' && matchMedia('(prefers-reduced-motion: reduce)').matches)
+      ? <><Flat d={d}/>{monitor && <small className="renderer">2D · 동작 최소화</small>}</> : <Suspense fallback={<Flat d={d}/>}>
         <LightStage d={d} volume={top.volume ?? 0} quality={options.quality}
-          fps={options.fps} burst={burst} fallback={<Flat d={d}/>}/>
+          fps={options.fps} burst={burst} monitor={monitor} fallback={<Flat d={d}/>}/>
       </Suspense>}
     {d.mode === 'multi' ? <b className="hitCount">{d.hits.length}/4</b> :
       !d.bars.length && Number.isFinite(d.max) && <>

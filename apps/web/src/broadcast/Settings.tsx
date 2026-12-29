@@ -32,7 +32,7 @@ export default function Settings({ options, apply, close }: {
         <label>데이터
           <select value={draft.show ? 'show' : draft.source} onChange={e => {
             const v = e.target.value;
-            if (v === 'show') patch({ ...initial, show: true, source: 'replay' });
+            if (v === 'show') patch({ ...initial, show: true, source: 'replay', motion:draft.motion });
             else patch({ source: v as Options['source'], show: false });
           }}>
             <option value="demo">예시 데이터</option><option value="live">LS 실시간</option>
@@ -60,6 +60,7 @@ export default function Settings({ options, apply, close }: {
         </label>)}
       </div>
       <div className="toggles">
+        <label><input type="checkbox" checked={draft.motion === 'full'} onChange={e => patch({motion:e.target.checked?'full':'auto'})}/> 방송용 모션 켜기</label>
         <label><input type="checkbox" checked={draft.rising} onChange={e => patch({ rising:e.target.checked })}/> 가격도 상승한 종목만</label>
         <label><input type="checkbox" checked={draft.auto} onChange={e => patch({ auto:e.target.checked, show:false })}/> 자동 순환</label>
       </div>

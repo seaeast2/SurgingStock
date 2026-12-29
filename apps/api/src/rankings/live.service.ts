@@ -1,6 +1,6 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { append, kstDay, type Frame, type Track } from './engine.js';
-import { credentials, LsClient, numberField, streamUrl, symbol, type Fields, type TR } from './ls-client.js';
+import { credentials, LsClient, numberField, paperUrl, streamUrl, symbol, type Fields, type TR } from './ls-client.js';
 import type { Market } from './model.js';
 
 const second = () => Math.floor(Date.now() / 1000);
@@ -47,6 +47,7 @@ export class LiveService implements OnModuleDestroy {
   private cycle = 0;
   private day = 0;
   private closed = false;
+  private paper = process.env.LS_WS_MODE === 'paper';
   private timer?: NodeJS.Timeout;
   private pumping = false;
 
@@ -68,7 +69,7 @@ export class LiveService implements OnModuleDestroy {
     const silent = this.opened && now - (this.lastTrade || this.opened) > 30;
     const unhealthy = this.failed.size || silent || (this.lastTrade && (!this.ws || now - this.lastTrade > 15));
     const status = this.closed ? 'closed' : unhealthy ? 'delayed' : !this.lastTrade ? 'waiting' : 'ready';
-    return { ...base, cycle:this.cycle, asOf:latest || null, status,
+    return { ...base, cycle:this.cycle, asOf:latest || null, status, paper:this.paper,
       time: status === 'ready' ? now : latest || now, tracks:[...this.tracks.values()] };
   }
 
@@ -209,7 +210,7 @@ export class LiveService implements OnModuleDestroy {
   }
 
   private connect(now: number) {
-    const ws = new WebSocket(streamUrl);
+    const ws = new WebSocket(this.paper ? paperUrl : streamUrl);
     this.ws = ws;
     this.lastMessage = this.opened = now;
     ws.onopen = () => {
@@ -225,6 +226,13 @@ export class LiveService implements OnModuleDestroy {
       const hdr = msg?.header;
       const body: Fields = msg?.body;
       if (hdr?.rsp_cd && !/^0+$/.test(String(hdr.rsp_cd))) {
+        if (String(hdr.rsp_cd) === '10001' && !this.paper && process.env.LS_WS_MODE !== 'real'
+            && /모의/.test(String(hdr.rsp_msg))) {
+          this.paper = true;
+          this.dropSocket();
+          this.retrySocket = 0;
+          return;
+        }
         if (hdr.tr_cd === 'US3') this.log.warn('US3 구독 응답 거절');
         return;
       }

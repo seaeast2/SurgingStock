@@ -39,7 +39,7 @@ PowerShell 실행 정책으로 npm.ps1이 차단되면 `npm.cmd`를 사용한다
 
 1. [서버 환경 예시](apps/api/.env.example)를 `apps/api/.env`로 복사한다. 이미 파일이 있으면 기존 값을 보존한다.
 2. `LS_APP_KEY=`와 `LS_APP_SECRET=` 뒤에 각 값을 넣는다. 키와 시크릿은 NestJS에만 둔다. 기본 REST 주소는 `https://openapi.ls-sec.co.kr:8080`이다. 값을 바꿨으면 API를 재시작한다.
-3. 방송 설정의 ‘LS 실시간’을 선택한다. 최초 연결에서 토큰을 발급받고 종목 마스터와 순위 목록을 가져온다. 공급자 접속에 필요한 HTTPS 8080 및 WSS 9443 포트를 사용할 수 있어야 한다.
+3. 방송 설정의 ‘LS 실시간’을 선택한다. 최초 연결에서 토큰을 발급받고 종목 마스터와 순위 목록을 가져온다. REST는 HTTPS 8080, 실전 WebSocket은 9443, 모의투자 WebSocket은 29443을 쓴다. `LS_WS_MODE=auto`는 실전 서버에서 계좌 유형 불일치(10001)를 알릴 때만 모의투자 서버로 전환한다. 유형을 아는 경우 `paper` 또는 `real`로 직접 지정할 수 있다. 모의투자 서버는 ‘LS 모의투자’로 표시한다.
 
 `t8430`으로 시장을 구분하고 `t1441`, `t1466`, `t1463` 첫 페이지를 고르게 합쳐 통합 시세 후보 최대 60종목을 관찰한다. 관찰 종목 안에서 순위를 계산하므로 시장 전체를 완전히 포괄하지 않는다. `US3` 실시간 체결로 종목별 이력을 쌓고 기준 시점 데이터가 확보된 지표부터 표시한다. 가격 구간은 30초~15분이고 거래량·거래대금 비교에는 6분이 필요하다. 누적 거래대금은 거래량과 가중평균가로 단위가 일치할 때만 원화로 환산한다. 지연이나 연결 종료가 발생하면 예시 데이터로 대체하지 않는다. 실시간 화면을 모두 닫은 후 2분이 지나면 수집을 중단한다.
 
@@ -54,9 +54,12 @@ npm start
 
 NestJS가 `apps/web/dist`와 `/api`를 함께 제공한다. 기본 OBS 브라우저 소스 주소는 [http://localhost:3000/broadcast](http://localhost:3000/broadcast)이고 크기는 1920×1080, 초당 30프레임으로 시작한다. URL 예시는 다음과 같다.
 
-- [예시 자동 순환](http://localhost:3000/broadcast?source=demo&show=0&auto=true&interval=20&quality=high)
-- [60초 반복 시연](http://localhost:3000/broadcast?show=1&quality=high&fps=30)
-- [실시간 거래량](http://localhost:3000/broadcast?source=live&mode=volume&show=0&auto=false)
+- [예시 자동 순환](http://localhost:3000/broadcast?source=demo&show=0&auto=true&interval=20&quality=high&motion=full)
+- [60초 반복 시연](http://localhost:3000/broadcast?show=1&quality=high&fps=30&motion=full)
+- [LS 시세로 시작](http://localhost:3000/broadcast?source=live&mode=day&show=0&auto=false&motion=full)
+- [실시간 거래량](http://localhost:3000/broadcast?source=live&mode=volume&show=0&auto=false&motion=full)
+
+기본 모션은 브라우저의 동작 최소화 설정을 따른다. OBS에서 3D 연출을 사용하려면 ‘방송용 모션 켜기’를 선택하거나 주소에 `motion=full`을 지정한다. `monitor=1`을 추가하면 차트 상단에서 WebGL 활성화 여부를 확인할 수 있다. WebGL이 중단되면 SVG 차트로 전환한다.
 
 서버의 `GET /api/health`는 프로세스 상태를 반환한다. `GET /api/rankings?source=live&mode=day`에서 `source`, `status`, `asOf`, `observed`, `pending`을 확인한다. 같은 쿼리로 `/api/rankings/stream`을 구독하면 첫 스냅샷과 초당 1회 갱신을 받는다. 프록시가 있다면 SSE 응답 버퍼링을 끈다.
 

@@ -142,7 +142,7 @@ export default function Broadcast() {
     '--accent': colors[f.mode], '--safe': o.padding + '%',
     '--position': Math.max(0, (top?.rank ?? 1)-1),
   } as CSSProperties;
-  return <main className="stage" style={style}>
+  return <main className="stage" data-motion={o.motion} style={style}>
     <header className="mast">
       <a href="/" className="brand" aria-label="Surging Stock 홈">
         <svg viewBox="0 0 50 38" fill="currentColor"><path d="M1 35 10 15h9l-9 20zm14 0L28 6h9L24 35zm14 0L43 3h7L38 35z"/></svg>
@@ -154,7 +154,8 @@ export default function Broadcast() {
       <div className="readout">
         {state && <span className="warning">{state}</span>}
         <span className={'flag ' + (source==='live' && !state ? 'on' : '')}><Radio/>
-          {source === 'demo' ? '예시 데이터' : source === 'replay' ? '예시 다시보기' : state ? 'LS 시세' : 'LIVE'}</span>
+          {source === 'demo' ? '예시 데이터' : source === 'replay' ? '예시 다시보기' :
+            s?.paper ? 'LS 모의투자' : state ? 'LS 시세' : 'LIVE'}</span>
         <time>{kst(s?.asOf ?? 0)} <small>KST</small></time>
         <button className="configure" aria-label="방송 설정" title="방송 설정 (H)" onClick={() => showSettings(true)}><Settings2/></button>
       </div>

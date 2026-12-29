@@ -25,7 +25,8 @@ if (execFileSync('tasklist.exe',['/FI','IMAGENAME eq obs64.exe','/NH'],{windowsH
   throw Error('Exit OBS before starting the isolated rehearsal.');
 const envPath = join(base,'apps/api/.env');
 const port = Number(process.env.PORT || (existsSync(envPath) && parseEnv(readFileSync(envPath,'utf8')).PORT) || 3000);
-const url = 'http://127.0.0.1:'+port+'/broadcast?source=replay&show=1&fps=30&quality=high';
+const url = 'http://127.0.0.1:'+port+'/broadcast?source=replay&show=1&fps=30&quality=high&motion=full'
+  + (process.env.OBS_MONITOR === '1' ? '&monitor=1' : '');
 const res = await fetch(url,{redirect:'error',signal:AbortSignal.timeout(5000)});
 if (!res.ok || !(await res.text()).includes('/assets/')) throw Error('Run npm run build and npm start first.');
 for (const dir of ['bin','data','obs-plugins']) {

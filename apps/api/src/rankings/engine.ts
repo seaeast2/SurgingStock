@@ -19,6 +19,7 @@ export interface Track {
   day?: [number, N][];
 }
 export interface Frame {
+  paper?: boolean;
   time: number;
   asOf: N;
   cycle: number;
@@ -165,7 +166,7 @@ export function rank(frame: Frame, settings: Filters, seq: number): Snapshot {
   const unit = mode === 'power' ? '%p' : mode === 'multi' ? '개'
     : ['volume', 'value', 'yesterday'].includes(mode) ? '배' : '%';
   return {
-    seq, time, asOf, cycle, source, status, settings, exchange: 'U', observed: tracks.length,
+    seq, time, asOf, cycle, source, status, paper:frame.paper, settings, exchange: 'U', observed: tracks.length,
     pending, unit, items, leaders, chart: top ? chartFor(top, time, settings) : null,
   };
 }

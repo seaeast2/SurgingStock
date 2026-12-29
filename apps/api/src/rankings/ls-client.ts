@@ -4,6 +4,7 @@ import { parseEnv } from 'node:util';
 
 const host = 'https://openapi.ls-sec.co.kr:8080';
 export const streamUrl = 'wss://openapi.ls-sec.co.kr:9443/websocket';
+export const paperUrl = 'wss://openapi.ls-sec.co.kr:29443/websocket';
 export type Fields = Record<string, unknown>;
 export type TR = 't8430' | 't1441' | 't1466' | 't1463';
 export interface Credentials { key: string; secret: string; }

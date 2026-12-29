@@ -78,6 +78,7 @@ export interface Chart {
   bars: NumberOrNull[];
 }
 export interface Snapshot {
+  paper?: boolean;
   source: Feed;
   status: Status;
   seq: number;

@@ -21,9 +21,10 @@ export interface Options extends Filters {
   auto: boolean;
   padding: number;
   show: boolean;
+  motion: 'auto' | 'full';
 }
 export const initial: Options = {
-  ...defaults, source: 'demo', quality: 'high', fps: 30, auto: false, interval: 20, padding: 5,
+  ...defaults, source: 'demo', quality: 'high', motion:'auto', fps: 30, auto: false, interval: 20, padding: 5,
   rotation: ['price', 'volume', 'value', 'power', 'multi'], show: false,
 };
 const key = 'surging-stock-v1';
@@ -33,7 +34,9 @@ export function save(o: Options) {
 export function read(): Options {
   let data;
   try { data = JSON.parse(localStorage.getItem(key) ?? '{}'); } catch { data = {}; }
-  const p = { ...data, ...Object.fromEntries(new URLSearchParams(location.search)) };
+  const params = Object.fromEntries(new URLSearchParams(location.search));
+  const p = { ...data, ...params };
+  if (params.source && !params.show) p.show = false;
   const rotation = [...new Set(String(p.rotation ?? '').split(',').filter((s): s is Mode => modes.includes(s as Mode)))];
   const show = String(p.show) === 'true' || p.show === '1';
   return {
@@ -43,6 +46,7 @@ export function read(): Options {
     padding: Math.min(9, Math.max(1, Number(p.padding) || 5)),
     fps: Number(p.fps) === 60 ? 60 : 30, auto: !show && String(p.auto) === 'true', show,
     quality: qualities.includes(p.quality) ? p.quality : 'high',
+    motion: p.motion === 'full' ? 'full' : 'auto',
     source: show ? 'replay' : ['live','replay'].includes(p.source) ? p.source : 'demo',
   };
 }

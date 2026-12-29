@@ -7,10 +7,12 @@ import { points, type Diagram } from '../Chart';
 type Props = { d: Diagram; fps: number; quality: Options['quality']; burst?: number; volume: number };
 type Origin = [number, number, number];
 
-class Guard extends Component<{ children: ReactNode; fail: () => void }, { broken: boolean }> {
+class Guard extends Component<{ children: ReactNode; fail: (reason: string) => void }, { broken: boolean }> {
   state = { broken: false };
   static getDerivedStateFromError() { return { broken: true }; }
-  componentDidCatch() { this.props.fail(); }
+  componentDidCatch(error: Error) {
+    this.props.fail(/WebGL|context/i.test(error.message) ? 'WebGL 초기화 실패' : '그래픽 오류');
+  }
   render() { return this.state.broken ? null : this.props.children; }
 }
 
@@ -214,20 +216,20 @@ function Scene({ d, burst, volume, density }: Props & {density:number}) {
   </group>;
 }
 
-export default function LightStage(props: Props & { fallback: ReactNode }) {
-  const [failed, fail] = useState(false);
+export default function LightStage(props: Props & { fallback: ReactNode; monitor: boolean }) {
+  const [failed, fail] = useState('');
   const [ready, mark] = useState(false);
   const [drops, setDrops] = useState(0);
   const handlers = useMemo(() => ({
-    lost: () => fail(true),
+    lost: () => fail('WebGL 연결 끊김'),
     degrade: () => setDrops(n => Math.min(3,n+1)),
   }), []);
   const level = (props.quality === 'high' ? 0 : props.quality === 'normal' ? 1 : 2) + drops;
-  if (failed) return props.fallback;
+  if (failed) return <>{props.fallback}{props.monitor && <small className="renderer">2D · {failed}</small>}</>;
   return <>
     {!ready && props.fallback}
     <div className="scene">
-      <Guard fail={handlers.lost}>
+      <Guard fail={fail}>
         <Canvas orthographic camera={{ position:[0,0,600], near:.1, far:1400 }} frameloop="demand"
           gl={{ antialias:true, alpha:true, powerPreference:'high-performance' }}
           dpr={[1.6,1.4,1,.75][Math.min(3,level)]}
@@ -237,5 +239,6 @@ export default function LightStage(props: Props & { fallback: ReactNode }) {
         </Canvas>
       </Guard>
     </div>
+    {props.monitor && <small className="renderer">{ready ? 'WebGL 2 · '+props.fps+'fps 목표' : '3D 준비 중'}</small>}
   </>;
 }
