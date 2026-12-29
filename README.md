@@ -15,6 +15,7 @@ npm run dev
 | --- | --- |
 | [일반 화면](http://localhost:5173/) | 예시 당일 상승률 순위와 시장 필터 |
 | [방송 화면](http://localhost:5173/broadcast) | 저장한 설정을 적용한다. 최초 기본값은 예시 데이터다. |
+| [그래프 순위표 시연](http://localhost:5173/broadcast?view=graph&show=1&motion=full) | 예시 데이터로 가로 막대와 순위가 바뀌는 모습을 60초마다 반복한다. |
 | [60초 시연](http://localhost:5173/broadcast?source=replay&show=1) | 가격, 거래량, 거래대금, 체결강도, 동시 급등을 순서대로 재생한다. |
 | [LS 실시간](http://localhost:5173/broadcast?source=live&show=0&mode=day) | 서버의 LS 키를 사용해 오늘 상승률부터 표시한다. |
 
@@ -24,11 +25,16 @@ PowerShell 실행 정책으로 npm.ps1이 차단되면 `npm.cmd`를 사용한다
 
 오른쪽 위 설정 아이콘 또는 **H**로 설정을 연다. OBS에서는 브라우저 소스의 ‘상호작용’을 먼저 연다.
 
+상단의 **목록**과 **그래프** 버튼 또는 **G**로 보기를 전환한다. 시장, 지표, 시세 연결, 급등 속보와 자동 순환 타이머가 그대로 유지된다. 주소에 `view=graph`를 지정하면 그래프로 시작하고 `view=list` 또는 생략 시 기존 목록으로 시작한다. OBS에서 두 장면에 서로 다른 보기를 지정할 수 있다.
+
+그래프의 막대 길이는 같은 시점의 1위 수치를 기준으로 비교한다. 동시 급등은 조건 4개를 모두 충족했을 때 최대 길이가 된다. 종목마다 색이 고정되며 막대 끝에 시장, 지표값, 순위 변동을 표시한다.
+
 | 키 | 기능 |
 | --- | --- |
 | 1 · 2 · 3 | 지금 급등 · 오늘 상승률 · 전일 동시간 거래량 |
 | 4 · 5 · 6 | 가격 급등 · 거래량 급증 · 거래대금 급증 |
 | 7 · 8 | 체결강도 급등 · 동시 급등 |
+| G | 목록과 그래프 순위표 전환 |
 | R | 자동 순환 시작 또는 정지. 기본 20초 간격 |
 | Q | 고화질 → 표준 → 저사양 → 2D |
 | H · Esc | 설정 열기 · 닫기 |
@@ -58,6 +64,8 @@ NestJS가 `apps/web/dist`와 `/api`를 함께 제공한다. 기본 OBS 브라우
 
 - [예시 자동 순환](http://localhost:3000/broadcast?source=demo&show=0&auto=true&interval=20&quality=high&motion=full)
 - [60초 반복 시연](http://localhost:3000/broadcast?show=1&quality=high&fps=30&motion=full)
+- [그래프 순위표 60초 시연](http://localhost:3000/broadcast?view=graph&show=1&motion=full)
+- [LS 오늘 상승률 그래프](http://localhost:3000/broadcast?view=graph&source=live&mode=day&show=0&auto=false&motion=full)
 - [LS 시세로 시작](http://localhost:3000/broadcast?source=live&mode=day&show=0&auto=false&motion=full)
 - [실시간 거래량](http://localhost:3000/broadcast?source=live&mode=volume&show=0&auto=false&motion=full)
 

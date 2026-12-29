@@ -1,0 +1,197 @@
+import type { CSSProperties } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
+import { labels, period, score, signed, type Snapshot } from './board';
+import { pathData, points } from './Chart';
+import type { useFeed } from './useFeed';
+
+type RankMoves = ReturnType<typeof useFeed>['moves'];
+type RankingProps = { s: Snapshot; moves: RankMoves };
+
+function RankChange({ step }: { step?: number | 'NEW' }) {
+  return (
+    <div className="shift">
+      {step === 'NEW' ? (
+        <em>NEW</em>
+      ) : step ? (
+        <span className={step > 0 ? 'up' : 'down'}>
+          {step > 0 ? <ChevronUp /> : <ChevronDown />}
+          {Math.abs(step)}
+        </span>
+      ) : (
+        '–'
+      )}
+    </div>
+  );
+}
+
+export function ListRankings({ s, moves }: RankingProps) {
+  const f = s.settings;
+  const prices = ['day', 'price', 'surge'].includes(f.mode);
+  return (
+    <div className="ranking">
+      <div className="columns line">
+        <span>순위</span>
+        <span>변동</span>
+        <span>종목명</span>
+        <span>5분 추이</span>
+        <span>현재가</span>
+        <span>{prices && f.mode !== 'day' ? '당일' : period(f.period)}</span>
+        <span>
+          {
+            {
+              surge: '1분',
+              price: period(f.period),
+              day: '당일',
+              yesterday: '전일비',
+              power: '강도 변화',
+              multi: '조건',
+              volume: '거래량',
+              value: '거래대금',
+            }[f.mode]
+          }{' '}
+          <ChevronDown />
+        </span>
+      </div>
+      <div className="rows">
+        {s.items.map((r, i) => {
+          const step = moves[r.code]?.step;
+          const aux = prices && f.mode !== 'day' ? r.changeRate : r.gain;
+          const spark = pathData(points(r.spark, 100, 28));
+          return (
+            <div
+              key={r.code}
+              data-place={i + 1}
+              className={'stock line' + (step === 'NEW' ? ' entering' : '')}
+              style={{ transform: 'translateY(' + 100 * i + '%)' }}
+            >
+              <b className="place">{r.rank}</b>
+              <RankChange step={step} />
+              <div className="stockName">
+                <b>{r.name}</b>
+                {r.hits.length >= f.count && <small>동시 {r.hits.length}</small>}
+              </div>
+              <svg
+                viewBox="-2 -3 104 34"
+                className={'spark ' + (r.five == null ? '' : r.five < 0 ? 'down' : 'up')}
+                aria-label="5분 가격"
+              >
+                <path
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.6}
+                  strokeLinejoin="round"
+                  d={spark}
+                />
+              </svg>
+              <span key={r.price} className="quote">
+                {r.price.toLocaleString('ko-KR')}
+              </span>
+              <span className={aux == null ? '' : aux < 0 ? 'down' : 'up'}>{signed(aux)}</span>
+              <strong className={score(r.score, f.mode).length > 7 ? 'wide' : ''}>
+                {score(r.score, f.mode)}
+              </strong>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// Use the security code so a stock keeps its colour when its rank changes.
+const palette = [
+  '#337cef',
+  '#de6b22',
+  '#059b88',
+  '#8952e2',
+  '#d83f76',
+  '#178bc5',
+  '#479531',
+  '#bd4bc5',
+  '#5463ed',
+  '#db4748',
+  '#008fa4',
+];
+function barColor(code: string) {
+  let n = 0;
+  for (const c of code) n = (n * 10 + c.charCodeAt(0)) % palette.length;
+  return palette[n];
+}
+
+function scaleTicks(max: number) {
+  const base = 10 ** Math.floor(Math.log10(max / 5));
+  const step = [1, 2, 2.5, 5, 10]
+    .map((n) => n * base)
+    .reduce((a, b) => (Math.abs(max / a - 5) < Math.abs(max / b - 5) ? a : b));
+  return Array.from({ length: Math.floor(max / step) + 1 }, (_, i) =>
+    Number((i * step).toPrecision(4)),
+  );
+}
+
+export function GraphRankings({ s, moves }: RankingProps) {
+  const { mode } = s.settings;
+  const max = mode === 'multi' ? 4 : s.items[0].score;
+  const position = (value: number) => (100 * value) / max + '%';
+
+  return (
+    <div className="race">
+      <div className="racePlaces" aria-hidden="true">
+        {s.items.map(({ rank }) => (
+          <b key={rank} className="place" data-place={rank}>
+            {rank}
+          </b>
+        ))}
+      </div>
+      <div className="racePlot">
+        <div className="raceScale" aria-hidden="true">
+          {scaleTicks(max).map((n) => (
+            <span key={n} style={{ left: position(n) }}>
+              <small>
+                {n}
+                {n > 0 && s.unit}
+              </small>
+            </span>
+          ))}
+        </div>
+        <ol aria-label={labels[mode] + ' 그래프 순위'}>
+          {s.items.map((r) => {
+            const step = moves[r.code]?.step;
+            const value = score(r.score, mode);
+            return (
+              <li
+                key={r.code}
+                data-place={r.rank}
+                style={
+                  {
+                    '--bar': barColor(r.code),
+                    '--length': position(r.score),
+                    '--value-length': value.length,
+                    transform: 'translateY(' + (r.rank - 1) * 100 + '%)',
+                    zIndex: 11 - r.rank,
+                  } as CSSProperties
+                }
+              >
+                <div className="raceBar">
+                  <div className="raceLabel">
+                    <b
+                      title={
+                        r.name + ' · ' + r.code + ' · ' + r.price.toLocaleString('ko-KR') + '원'
+                      }
+                    >
+                      {r.name}
+                    </b>
+                    <div className="raceResult">
+                      <span data-market={r.market}>{r.market}</span>
+                      <strong>{value}</strong>
+                      <RankChange step={step} />
+                    </div>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </div>
+  );
+}

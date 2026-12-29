@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   Activity,
   AudioLines,
+  ChartBar,
   ChartNoAxesCombined,
-  ChevronDown,
-  ChevronUp,
   Crown,
   Layers3,
+  ListOrdered,
   Radio,
   Settings2,
   Timer,
@@ -14,7 +14,6 @@ import {
   Zap,
 } from 'lucide-react';
 import {
-  amount,
   basis,
   colors,
   detail,
@@ -35,10 +34,12 @@ import {
   type Snapshot,
 } from './board';
 import { useFeed } from './useFeed';
+import { GraphRankings, ListRankings } from './Rankings';
 import Settings from './Settings';
-import { Chart, pathData, points } from './Chart';
+import { Chart } from './Chart';
 import '@fontsource-variable/pretendard';
 import './broadcast.css';
+import './graph.css';
 
 const icons = { price: TrendingUp, volume: AudioLines, value: Layers3, power: Zap };
 const statusLabels = {
@@ -50,7 +51,18 @@ const statusLabels = {
 };
 const nextMode = (o: Options) => o.rotation[(o.rotation.indexOf(o.mode) + 1) % o.rotation.length];
 
+type View = 'list' | 'graph';
+
 function useOptions() {
+  const [view, setView] = useState<View>(() =>
+    new URLSearchParams(location.search).get('view') === 'graph' ? 'graph' : 'list',
+  );
+  function chooseView(next: View) {
+    setView(next);
+    const url = new URL(location.href);
+    url.searchParams.set('view', next);
+    history.replaceState(history.state, '', url);
+  }
   const [o, set] = useState(read);
   const [open, showSettings] = useState(false);
   const [remaining, count] = useState(o.interval);
@@ -62,6 +74,7 @@ function useOptions() {
       if (open || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
       const k = e.key.toLowerCase();
       if (k === 'h') showSettings(true);
+      else if (k === 'g' || e.code === 'KeyG') chooseView(view === 'list' ? 'graph' : 'list');
       else if (k === 'r') set((old) => ({ ...old, show: false, auto: !old.auto }));
       else if (k === 'q')
         set((old) => ({
@@ -73,7 +86,7 @@ function useOptions() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, view]);
   useEffect(() => {
     count(o.interval);
     if (!o.auto || paused) return;
@@ -87,100 +100,10 @@ function useOptions() {
     }, 1000);
     return () => clearInterval(timer);
   }, [o, paused]);
-  return { o, set, feed, open, showSettings, remaining };
+  return { o, set, feed, open, showSettings, remaining, view, chooseView };
 }
 
 type FeedView = ReturnType<typeof useFeed>;
-function Rankings({ s, moves }: { s: Snapshot; moves: FeedView['moves'] }) {
-  const f = s.settings;
-  const prices = ['day', 'price', 'surge'].includes(f.mode);
-  return (
-    <div className="ranking">
-      <div className="columns line">
-        <span>순위</span>
-        <span>변동</span>
-        <span>종목명</span>
-        <span>5분 추이</span>
-        <span>현재가</span>
-        <span>{prices && f.mode !== 'day' ? '당일' : period(f.period)}</span>
-        <span>
-          {
-            {
-              surge: '1분',
-              price: period(f.period),
-              day: '당일',
-              yesterday: '전일비',
-              power: '강도 변화',
-              multi: '조건',
-              volume: '거래량',
-              value: '거래대금',
-            }[f.mode]
-          }{' '}
-          <ChevronDown />
-        </span>
-      </div>
-      <div className="rows">
-        {s.items.map((r, i) => {
-          const step = moves[r.code]?.step;
-          const aux = prices && f.mode !== 'day' ? r.changeRate : r.gain;
-          const spark = pathData(points(r.spark, 100, 28));
-          return (
-            <div
-              key={r.code}
-              data-place={i + 1}
-              className={'stock line' + (step === 'NEW' ? ' entering' : '')}
-              style={{ transform: 'translateY(' + 100 * i + '%)' }}
-            >
-              <b className="place">{r.rank}</b>
-              <div className="shift">
-                {step === 'NEW' ? (
-                  <em>NEW</em>
-                ) : step ? (
-                  <span className={step > 0 ? 'up' : 'down'}>
-                    {step > 0 ? <ChevronUp /> : <ChevronDown />}
-                    {Math.abs(step)}
-                  </span>
-                ) : (
-                  '–'
-                )}
-              </div>
-              <div className="stockName">
-                <b>{r.name}</b>
-                {r.hits.length >= f.count && <small>동시 {r.hits.length}</small>}
-              </div>
-              <svg
-                viewBox="-2 -3 104 34"
-                className={'spark ' + (r.five == null ? '' : r.five < 0 ? 'down' : 'up')}
-                aria-label="5분 가격"
-              >
-                <path
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2.6}
-                  strokeLinejoin="round"
-                  d={spark}
-                />
-              </svg>
-              <span key={r.price} className="quote">
-                {r.price.toLocaleString('ko-KR')}
-              </span>
-              <span className={aux == null ? '' : aux < 0 ? 'down' : 'up'}>{signed(aux)}</span>
-              <strong className={score(r.score, f.mode).length > 7 ? 'wide' : ''}>
-                {score(r.score, f.mode)}
-              </strong>
-            </div>
-          );
-        })}
-        {!s.items.length && (
-          <div className="empty">
-            {statusLabels[s.status] ||
-              (s.pending ? '비교 구간 수집 중' : '조건을 충족한 종목이 없습니다')}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 function Spotlight({
   s,
@@ -194,8 +117,12 @@ function Spotlight({
   flash: FeedView['flash'];
 }) {
   const f = s.settings;
+  const value = score(top.score, f.mode);
   return (
-    <article className="focus">
+    <article
+      className="focus"
+      style={{ '--name-length': top.name.length, '--value-length': value.length } as CSSProperties}
+    >
       {flash && <div key={flash.id} className={'burst ' + flash.kind} />}
       <div className="hero">
         <div className="heroName">
@@ -210,9 +137,7 @@ function Spotlight({
         </div>
       </div>
       <div className="heroValue">
-        <strong className={score(top.score, f.mode).length > 7 ? 'wide' : ''}>
-          {score(top.score, f.mode)}
-        </strong>
+        <strong className={value.length > 7 ? 'wide' : ''}>{value}</strong>
         <div>
           <b>{amountPrice(top.price)}</b>
           <span className={(top.changeRate ?? 0) < 0 ? 'down' : 'up'}>
@@ -283,7 +208,8 @@ function Leaders({ s }: { s: Snapshot }) {
 }
 
 export default function Broadcast() {
-  const { o, set, feed, open, showSettings, remaining } = useOptions();
+  const { o, set, feed, open, showSettings, remaining, view, chooseView } = useOptions();
+  const graph = view === 'graph';
   const s = feed.frame;
   const f = s?.settings ?? o;
   const top = s?.items[0];
@@ -313,6 +239,14 @@ export default function Broadcast() {
             </button>
           ))}
         </nav>
+        <div className="viewSwitch" role="group" aria-label="순위 보기 방식">
+          <button aria-pressed={!graph} onClick={() => chooseView('list')} title="목록 보기 (G)">
+            <ListOrdered /> 목록
+          </button>
+          <button aria-pressed={graph} onClick={() => chooseView('graph')} title="그래프 보기 (G)">
+            <ChartBar /> 그래프
+          </button>
+        </div>
         <div className="readout">
           {state && <span className="warning">{state}</span>}
           <span className={'flag ' + (source === 'live' && !state ? 'on' : '')}>
@@ -340,10 +274,10 @@ export default function Broadcast() {
           </button>
         </div>
       </header>
-      <div className="content">
+      <div className={graph ? 'content graphView' : 'content'}>
         <section className="left">
           <div className="heading">
-            <ChartNoAxesCombined />
+            {graph ? <ChartBar /> : <ChartNoAxesCombined />}
             <h1>
               {labels[f.mode]} <span>TOP 10</span>
             </h1>
@@ -352,7 +286,15 @@ export default function Broadcast() {
               통합　·　관찰 {s?.observed ?? 0}종목{s?.pending ? '　수집 중 ' + s.pending : ''}
             </span>
           </div>
-          {s ? <Rankings s={s} moves={feed.moves} /> : <div className="empty">{state}</div>}
+          {!s || !top ? (
+            <div className="empty">
+              {state || (s?.pending ? '비교 구간 수집 중' : '조건을 충족한 종목이 없습니다')}
+            </div>
+          ) : graph ? (
+            <GraphRankings key={f.mode + s.cycle} s={s} moves={feed.moves} />
+          ) : (
+            <ListRankings s={s} moves={feed.moves} />
+          )}
         </section>
         <aside>
           {s && top ? (
@@ -360,7 +302,7 @@ export default function Broadcast() {
           ) : (
             <div className="focus empty">{state || '선두 종목 대기 중'}</div>
           )}
-          {s && <Leaders s={s} />}
+          {!graph && s && <Leaders s={s} />}
         </aside>
       </div>
       <footer className="events">

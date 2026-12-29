@@ -1,0 +1,206 @@
+.graphView {
+  grid-template-columns: minmax(0, 1fr) 28%;
+  gap: 1.25em;
+}
+.graphView aside {
+  grid-template-rows: minmax(0, 1fr);
+}
+.graphView .focus {
+  container-type: inline-size;
+  padding: 1.12em 1.12em 0.95em;
+}
+.graphView .hero,
+.graphView .heroValue {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45em;
+}
+.graphView .heroName {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75em;
+  min-width: 0;
+}
+.graphView .heroName b,
+.graphView .heroName b.long {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(1.1em, 100cqw / var(--name-length), 1.96em);
+  line-height: 1.12;
+}
+.graphView .hero .ticker {
+  position: absolute;
+  top: 1.88em;
+  right: 1.4em;
+}
+.graphView .heroValue {
+  margin: 0.05em 0 0.75em;
+  gap: 0.6em;
+}
+.graphView .heroValue strong,
+.graphView .heroValue strong.wide {
+  font-size: min(3.85em, 146cqw / var(--value-length));
+}
+.graphView .heroValue div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  white-space: nowrap;
+}
+.graphView .detail {
+  font-size: 0.82em;
+  margin-bottom: 1.2em;
+  line-height: 1.4;
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.graphView .chart {
+  margin-bottom: 2em;
+}
+.graphView .stats {
+  grid-template-columns: repeat(2, 1fr);
+  row-gap: 0.7em;
+  padding-top: 0.85em;
+}
+.graphView .stats div:nth-child(odd) {
+  border: 0;
+}
+.graphView .stats b {
+  font-size: 1.26em;
+}
+
+/* Reserve space past the longest bar for market, value and rank movement. */
+.race {
+  --timing: 650ms cubic-bezier(0.22, 0.7, 0.22, 1);
+  --tail: 12.5em;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 2.55em minmax(0, 1fr);
+  padding: 1.65em var(--tail) 0 0;
+  min-height: 0;
+}
+.racePlaces {
+  display: grid;
+  grid-template-rows: repeat(10, 1fr);
+  align-items: center;
+  text-align: center;
+  padding-right: 0.5em;
+}
+.racePlaces .place {
+  font-size: 1.55em;
+  font-weight: 820;
+}
+.racePlot {
+  position: relative;
+}
+.raceScale span {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px solid var(--line);
+  transition: left var(--timing);
+}
+.raceScale small {
+  position: absolute;
+  bottom: calc(100% + 0.35em);
+  transform: translateX(-50%);
+  font-size: 0.84em;
+  font-weight: 580;
+  white-space: nowrap;
+  color: var(--dim);
+}
+.racePlot ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.racePlot li {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10%;
+  display: flex;
+  align-items: center;
+  transition: transform var(--timing);
+}
+.raceBar {
+  width: var(--length);
+  height: 80%;
+  transition: width var(--timing);
+  border-radius: 0.3em;
+  background:
+    linear-gradient(180deg, #ffffff31, transparent 36%, #0001 80%, #0002),
+    linear-gradient(90deg, color-mix(in srgb, var(--bar), #06102e 42%), var(--bar));
+  box-shadow:
+    inset 0 0 0 1px #ffffff25,
+    inset -0.17em 0 0 #ffffff80,
+    0 0.14em 0.4em #03061366;
+}
+@starting-style {
+  .raceBar {
+    width: 0;
+  }
+}
+.racePlot li[data-place='1'] .raceBar {
+  box-shadow:
+    inset 0 0 0 1px #ffffff85,
+    inset -0.2em 0 0 #ffffffda,
+    0 0 1em color-mix(in srgb, var(--bar) 42%, transparent);
+}
+.racePlot li[data-place='1'] strong {
+  color: var(--gold);
+}
+/* The label can extend beyond a short bar without changing its data length. */
+.raceLabel {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  height: 100%;
+  min-width: max-content;
+  padding-inline: 0.6em 0.75em;
+  white-space: nowrap;
+}
+.raceLabel b {
+  color: white;
+  font-size: 1.42em;
+  letter-spacing: -0.035em;
+  font-weight: 780;
+  text-shadow: 0 0.07em 0.18em #081124aa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 14em;
+}
+.raceResult {
+  position: absolute;
+  container-type: inline-size;
+  left: 100%;
+  width: var(--tail);
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding-left: 0.54em;
+}
+.raceResult > span {
+  min-width: 4.85em;
+  color: #a7d7ff;
+  background: #19334d;
+  text-align: center;
+  font-size: 0.72em;
+  font-weight: 780;
+  padding: 0.3em 0;
+  border-radius: 0.32em;
+}
+.raceResult [data-market='KOSDAQ'] {
+  color: #8df8d9;
+  background: #113739;
+}
+.raceResult strong {
+  font-size: min(1.48em, 79cqw / var(--value-length));
+  font-weight: 810;
+  letter-spacing: -0.035em;
+}
+.raceResult .shift {
+  font-size: 1.1em;
+  font-weight: 760;
+}

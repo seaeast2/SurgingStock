@@ -79,9 +79,10 @@ svg {
   align-items: center;
 }
 .mast {
-  gap: 2em;
+  gap: 1.5em;
   border-bottom: 1px solid var(--line);
   padding-bottom: 0.75em;
+  white-space: nowrap;
 }
 .brand {
   text-decoration: none;
@@ -115,6 +116,39 @@ svg {
   color: #77fae0;
   background: #51e8c71c;
   box-shadow: inset 0 0 0 1px #66edd340;
+}
+.viewSwitch {
+  display: flex;
+  gap: 0.15em;
+  padding: 0.18em;
+  border: 1px solid #31415b;
+  border-radius: 0.65em;
+  background: #0d1627;
+  color: var(--dim);
+  font-size: 0.85em;
+}
+.viewSwitch button {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.37em 0.8em;
+  border-radius: 0.47em;
+  font-weight: 730;
+}
+.viewSwitch svg {
+  font-size: 1.15em;
+}
+.viewSwitch button[aria-pressed='true'] {
+  background: #23364d;
+  color: white;
+  box-shadow: 0 1px 4px #0004;
+}
+.viewSwitch button[aria-pressed='true'] svg {
+  color: var(--green);
+}
+.mast:has(.warning),
+.readout:has(.warning) {
+  gap: 0.78em;
 }
 .readout {
   margin-left: auto;
@@ -277,13 +311,16 @@ aside,
   font-weight: 850;
   color: #a7b6ce;
 }
-[data-place='1'] .place {
+[data-place='1'] .place,
+.place[data-place='1'] {
   color: var(--gold);
 }
-[data-place='2'] .place {
+[data-place='2'] .place,
+.place[data-place='2'] {
   color: #e0eaff;
 }
-[data-place='3'] .place {
+[data-place='3'] .place,
+.place[data-place='3'] {
   color: #f6a580;
 }
 .shift {

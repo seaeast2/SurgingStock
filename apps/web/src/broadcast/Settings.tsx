@@ -195,7 +195,7 @@ export default function Settings({
             );
           })}
         </div>
-        <small>1–8 순위 고정　 R 자동 순환　 Q 품질　 H 설정　 Esc 닫기</small>
+        <small>1–8 순위 고정　 G 목록·그래프　 R 자동 순환　 Q 품질　 H 설정　 Esc 닫기</small>
         <div className="actions">
           <button type="button" onClick={() => set(initial)}>
             기본값 복원
