@@ -1,0 +1,21 @@
+{
+  "name": "surging-stock",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["apps/api", "apps/web"],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c cyan,magenta \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:api": "npm run dev -w @surging-stock/api",
+    "dev:web": "npm run dev -w @surging-stock/web",
+    "build": "npm run build --workspaces",
+    "start": "npm run start -w @surging-stock/api",
+    "typecheck": "npm run typecheck --workspaces"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "typescript": "~5.9.3"
+  }
+}
