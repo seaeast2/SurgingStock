@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
+import type { Request, Response, NextFunction } from 'express';
 
 async function bootstrap() {
   const envFile = resolve(import.meta.dirname, '../.env');
@@ -11,7 +12,13 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.setGlobalPrefix('api');
-  app.useStaticAssets(resolve(import.meta.dirname, '../../web/dist'));
+  const webRoot = resolve(import.meta.dirname, '../../web/dist');
+  app.useStaticAssets(webRoot);
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'GET' && /^\/broadcast\/?$/.test(req.path)) {
+      res.sendFile(resolve(webRoot, 'index.html'));
+    } else next();
+  });
   await app.listen(Number(process.env.PORT ?? 3000));
 }
 
