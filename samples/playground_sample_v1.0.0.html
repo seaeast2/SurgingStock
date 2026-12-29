@@ -1,0 +1,5311 @@
+﻿<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LS OPEN API Data Showcase</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #eef2f7;
+      --panel: #ffffff;
+      --panel-soft: #f7f9fc;
+      --control-bg: #ffffff;
+      --header-bg: #f2f5fa;
+      --hover-bg: #f5f9ff;
+      --active-bg: #eaf1ff;
+      --line: #d8e0eb;
+      --line-dark: #b8c4d4;
+      --line-soft: #edf1f6;
+      --text: #152033;
+      --muted: #66758a;
+      --accent: #1e63d6;
+      --accent-soft: #eaf1ff;
+      --badge-line: #c9d8f2;
+      --badge-text: #154899;
+      --red: #d92f32;
+      --red-soft: #fff1f2;
+      --blue: #2367d1;
+      --blue-soft: #eef5ff;
+      --green: #0f8a5f;
+      --green-soft: #eef6f2;
+      --amber: #a46300;
+      --watermark: rgba(21, 32, 51, 0.18);
+      --now-outline: #f5c542;
+      --code-bg: #101827;
+      --code-text: #e6edf7;
+      --chart-bg: #ffffff;
+      --chart-grid: #e5ebf3;
+      --chart-label: #7a8797;
+      --ma-5: #b45309;
+      --ma-20: #7c3aed;
+      --ma-60: #087f8c;
+      --shadow: 0 14px 36px rgba(21, 32, 51, 0.12);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #0b1220;
+        --panel: #111b2d;
+        --panel-soft: #162238;
+        --control-bg: #0e1829;
+        --header-bg: #19263d;
+        --hover-bg: #172640;
+        --active-bg: #1b3155;
+        --line: #2b3b54;
+        --line-dark: #40516b;
+        --line-soft: #22324a;
+        --text: #e6edf7;
+        --muted: #9cabc0;
+        --accent: #6ea8ff;
+        --accent-soft: #18345e;
+        --badge-line: #385a8d;
+        --badge-text: #a9c9ff;
+        --red: #ff7278;
+        --red-soft: #3a2029;
+        --blue: #79aaff;
+        --blue-soft: #172d4d;
+        --green: #58d2a3;
+        --green-soft: #17382f;
+        --amber: #f2b84b;
+        --watermark: rgba(230, 237, 247, 0.14);
+        --now-outline: #f2b84b;
+        --code-bg: #080d17;
+        --code-text: #dbe7f5;
+        --chart-bg: #0e1829;
+        --chart-grid: #263750;
+        --chart-label: #9cabc0;
+        --ma-5: #fbbf24;
+        --ma-20: #c4b5fd;
+        --ma-60: #5eead4;
+        --shadow: 0 16px 42px rgba(0, 0, 0, 0.42);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, "Malgun Gothic", "Noto Sans KR", sans-serif;
+      font-size: 13px;
+      letter-spacing: 0;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid var(--line-dark);
+      background: var(--control-bg);
+      color: var(--text);
+      border-radius: 6px;
+      min-height: 30px;
+      padding: 0 10px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.58;
+    }
+
+    button.primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+
+    button.primary:hover {
+      color: #fff;
+      filter: brightness(0.96);
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--control-bg);
+      color: var(--text);
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    tr[tabindex]:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    input,
+    select {
+      height: 32px;
+      padding: 0 9px;
+    }
+
+    textarea {
+      min-height: 108px;
+      resize: vertical;
+      padding: 10px;
+      line-height: 1.45;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+    }
+
+    .app {
+      width: 100vw;
+      height: 100vh;
+      min-height: 0;
+      padding: 0;
+      overflow: auto;
+    }
+
+    .workspace {
+      --left-pane-width: 430px;
+      --right-pane-width: 400px;
+      --summary-pane-height: 76px;
+      --bottom-pane-height: 460px;
+      position: relative;
+      display: grid;
+      grid-template-columns: var(--left-pane-width) minmax(460px, 1fr) var(--right-pane-width);
+      grid-template-rows: var(--summary-pane-height) minmax(300px, 1fr) var(--bottom-pane-height);
+      gap: 8px;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      min-height: 860px;
+      margin: 0;
+      padding: 8px;
+    }
+
+    .grid-resizer {
+      position: absolute;
+      z-index: 20;
+      display: none;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      touch-action: none;
+    }
+
+    .grid-resizer::before {
+      display: none;
+    }
+
+    .grid-resizer:hover::before,
+    .grid-resizer:focus-visible::before,
+    .grid-resizer.dragging::before {
+      background: var(--accent);
+      opacity: 1;
+    }
+
+    .grid-resizer.vertical::before {
+      top: 6px;
+      bottom: 6px;
+      left: 3px;
+      width: 2px;
+    }
+
+    .grid-resizer.horizontal::before {
+      top: 3px;
+      right: 6px;
+      left: 6px;
+      height: 2px;
+    }
+
+    body.grid-resizing {
+      user-select: none;
+    }
+
+    body.grid-resizing-column {
+      cursor: col-resize;
+    }
+
+    body.grid-resizing-row {
+      cursor: row-resize;
+    }
+
+    @media (min-width: 1321px) {
+      .grid-resizer {
+        display: block;
+      }
+
+      .grid-resizer.vertical {
+        top: calc(16px + var(--summary-pane-height));
+        bottom: 8px;
+        width: 8px;
+        min-width: 0;
+        cursor: col-resize;
+      }
+
+      .grid-resizer.horizontal {
+        right: 8px;
+        left: 8px;
+        height: 8px;
+        min-height: 0;
+        cursor: row-resize;
+      }
+
+      .grid-resizer[data-grid-resizer="left"] {
+        left: calc(8px + var(--left-pane-width));
+      }
+
+      .grid-resizer[data-grid-resizer="right"] {
+        right: calc(8px + var(--right-pane-width));
+      }
+
+      .grid-resizer[data-grid-resizer="summary"] {
+        top: calc(8px + var(--summary-pane-height));
+      }
+
+      .grid-resizer[data-grid-resizer="bottom"] {
+        bottom: calc(8px + var(--bottom-pane-height));
+      }
+    }
+
+    .panel {
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: 0 2px 8px rgba(21, 32, 51, 0.04);
+    }
+
+    .panel.expanded {
+      position: fixed;
+      inset: 14px;
+      z-index: 30;
+      box-shadow: var(--shadow);
+    }
+
+    .summary {
+      grid-column: 1 / 4;
+    }
+
+    .left {
+      grid-column: 1;
+      grid-row: 2;
+    }
+
+    .chart-panel {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .quote-panel {
+      grid-column: 3;
+      grid-row: 2;
+    }
+
+    .rest-panel {
+      grid-column: 2;
+      grid-row: 3;
+    }
+
+    .ws-panel {
+      grid-column: 3;
+      grid-row: 3;
+    }
+
+    .response-panel {
+      grid-column: 1 / 4;
+      grid-row: 3;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 42px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel-soft);
+    }
+
+    .head-main {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .panel-title {
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tr-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      height: 24px;
+      padding: 0 8px;
+      border: 1px solid var(--badge-line);
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--badge-text);
+      font-size: 12px;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .source-badge {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      height: 22px;
+      padding: 0 7px;
+      border: 1px solid var(--line-dark);
+      border-radius: 999px;
+      background: var(--control-bg);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .source-badge.live {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .source-badge.demo {
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    .source-badge.loading {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .source-badge.error {
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    .panel-actions {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 30px;
+      min-width: 30px;
+      padding: 0;
+      font-weight: 800;
+    }
+
+    .panel-body {
+      min-height: 0;
+      flex: 1;
+      overflow: auto;
+      padding: 10px;
+    }
+
+    .summary-body {
+      height: 100%;
+      display: grid;
+      grid-template-columns: 430px minmax(0, 1fr) 180px;
+      gap: 10px;
+      align-items: stretch;
+      padding: 10px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 4px;
+    }
+
+    .brand strong {
+      font-size: 17px;
+    }
+
+    .brand span,
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .brand-token {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+      align-items: center;
+    }
+
+    .market-token-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 8px;
+      align-items: center;
+    }
+
+    .market-switch {
+      display: inline-flex;
+      overflow: hidden;
+      border: 1px solid var(--line-dark);
+      border-radius: 7px;
+      background: var(--control-bg);
+    }
+
+    .market-switch button {
+      min-width: 62px;
+      min-height: 30px;
+      padding: 0 9px;
+      border: 0;
+      border-radius: 0;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .market-switch button + button {
+      border-left: 1px solid var(--line-dark);
+    }
+
+    .market-switch button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .brand-token input {
+      height: 30px;
+    }
+
+    .ticker-strip {
+      display: grid;
+      grid-template-columns: 1.2fr repeat(5, minmax(92px, 1fr));
+      gap: 8px;
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--control-bg);
+    }
+
+    .metric label {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .metric strong {
+      margin-top: 3px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 16px;
+    }
+
+    .status-box {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .form-grid {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .connection-status {
+      min-height: 18px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .connection-status.ok {
+      color: var(--green);
+    }
+
+    .connection-status.error {
+      color: var(--red);
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .row > * {
+      min-width: 0;
+    }
+
+    .row .grow {
+      flex: 1;
+    }
+
+    .section-line {
+      margin: 10px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .left > .panel-body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .left .form-grid,
+    .left .section-line {
+      flex: 0 0 auto;
+    }
+
+    .ranking-table-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .stock-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .stock-table th,
+    .stock-table td {
+      height: 30px;
+      padding: 4px 6px;
+      border-bottom: 1px solid var(--line);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .stock-table th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--header-bg);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .stock-table th:first-child,
+    .stock-table td:first-child,
+    .stock-table th:nth-child(2),
+    .stock-table td:nth-child(2) {
+      text-align: left;
+    }
+
+    .stock-table tr {
+      cursor: pointer;
+    }
+
+    .stock-table tbody tr:hover {
+      background: var(--hover-bg);
+    }
+
+    .stock-table tr.active {
+      background: var(--active-bg);
+    }
+
+    .up {
+      color: var(--red);
+    }
+
+    .down {
+      color: var(--blue);
+    }
+
+    .flat {
+      color: var(--muted);
+    }
+
+    .chart-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .chart-toolbar select { flex: 1 1 100px; width: auto; min-width: 90px; }
+    .chart-toolbar .hint { flex: 1 0 100%; font-size: 11px; }
+
+    .chart-panel > .panel-body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .ma-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding-bottom: 8px; }
+    .ma-toggle { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 3px 7px; font-size: 11px; color: var(--muted); }
+    .ma-toggle[aria-pressed="true"] { color: var(--text); background: var(--panel-soft); border-color: var(--ma-color); }
+    .ma-toggle::before { content: ""; width: 13px; border-top: 2px solid var(--ma-color); }
+    .ma-toggle[aria-pressed="false"]::before { border-top-style: dotted; opacity: 0.4; }
+    .ma-value { font-variant-numeric: tabular-nums; color: var(--muted); }
+
+    .chart-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 140px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--chart-bg);
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .chart-watermark {
+      position: absolute;
+      left: 12px;
+      top: 10px;
+      color: var(--watermark);
+      font-size: 28px;
+      font-weight: 800;
+      pointer-events: none;
+    }
+
+    .quote-top {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .quote-card {
+      padding: 9px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--control-bg);
+    }
+
+    .quote-card label {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .quote-card strong {
+      display: block;
+      margin-top: 4px;
+      font-size: 16px;
+    }
+
+    .orderbook {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      overflow: hidden;
+      background: var(--control-bg);
+    }
+
+    .book-row {
+      display: grid;
+      grid-template-columns: 74px 1fr 78px;
+      align-items: center;
+      height: 26px;
+      border-bottom: 1px solid var(--line-soft);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .book-row:last-child {
+      border-bottom: 0;
+    }
+
+    .book-row.ask {
+      background: var(--red-soft);
+    }
+
+    .book-row.bid {
+      background: var(--blue-soft);
+    }
+
+    .book-row.now {
+      outline: 2px solid var(--now-outline);
+      outline-offset: -2px;
+    }
+
+    .book-price {
+      padding-left: 8px;
+      font-weight: 800;
+    }
+
+    .book-bar {
+      position: relative;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .book-fill {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      right: 0;
+      border-radius: 4px 0 0 4px;
+      opacity: 0.35;
+    }
+
+    .ask .book-fill {
+      background: var(--red);
+    }
+
+    .bid .book-fill {
+      background: var(--blue);
+    }
+
+    .book-qty {
+      padding-right: 8px;
+      text-align: right;
+      font-size: 12px;
+    }
+
+    .tape {
+      margin-top: 8px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      overflow: hidden;
+      background: var(--control-bg);
+    }
+
+    .tape-row {
+      display: grid;
+      grid-template-columns: 64px 1fr 74px;
+      height: 28px;
+      align-items: center;
+      padding: 0 8px;
+      border-bottom: 1px solid var(--line-soft);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tape-row:last-child {
+      border-bottom: 0;
+    }
+
+    .book-total {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .book-total .quote-card {
+      min-height: 54px;
+    }
+
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 0 8px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 8px;
+    }
+
+    .tab-btn {
+      min-height: 28px;
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 800;
+    }
+
+    .tab-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .tab-spacer {
+      flex: 1;
+    }
+
+    .tab-pane {
+      display: none;
+      height: calc(100% - 45px);
+      min-height: 0;
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    .workspace-pane {
+      display: none;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .workspace-pane.active {
+      display: block;
+    }
+
+    .view-switch {
+      display: inline-flex;
+      overflow: hidden;
+      border: 1px solid var(--line-dark);
+      border-radius: 6px;
+      background: var(--control-bg);
+    }
+
+    .view-switch button {
+      min-height: 28px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 800;
+    }
+
+    .view-switch button + button {
+      border-left: 1px solid var(--line-dark);
+    }
+
+    .view-switch button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .response-panel > .panel-body {
+      overflow: hidden;
+    }
+
+    .wts-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(340px, 0.85fr);
+      gap: 8px;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .wts-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--control-bg);
+    }
+
+    .wts-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 5px 7px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel-soft);
+    }
+
+    .account-tabs { margin-right: auto; }
+    .account-view { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+    .account-view[hidden] { display: none; }
+    .balance-note { margin: 0; padding: 7px 9px; color: var(--muted); font-size: 11px; border-bottom: 1px solid var(--line); }
+    .balance-table { min-width: 650px; }
+    .execution-table.balance-table th:first-child, .execution-table.balance-table td:first-child { text-align: left; }
+    .execution-table.balance-table th:nth-child(n+2), .execution-table.balance-table td:nth-child(n+2) { text-align: right; }
+    .balance-table tbody tr { cursor: default; }
+
+    .wts-toolbar strong {
+      margin-right: auto;
+      font-size: 12px;
+    }
+
+    .wts-toolbar select {
+      width: 92px;
+      height: 28px;
+    }
+
+    .wts-toolbar button {
+      min-height: 28px;
+    }
+
+    .execution-table-wrap {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .execution-table {
+      width: 100%;
+      min-width: 760px;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 11px;
+    }
+
+    .execution-table th,
+    .execution-table td {
+      height: 28px;
+      padding: 4px 6px;
+      overflow: hidden;
+      border-bottom: 1px solid var(--line-soft);
+      text-align: right;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .execution-table th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--header-bg);
+      color: var(--muted);
+      font-weight: 800;
+    }
+
+    .execution-table th:nth-child(2),
+    .execution-table td:nth-child(2),
+    .execution-table th:nth-child(3),
+    .execution-table td:nth-child(3),
+    .execution-table th:nth-child(9),
+    .execution-table td:nth-child(9) {
+      text-align: left;
+    }
+
+    .execution-table tbody tr {
+      cursor: pointer;
+    }
+
+    .execution-table tbody tr:hover {
+      background: var(--hover-bg);
+    }
+
+    .execution-table tbody tr.active {
+      background: var(--active-bg);
+      outline: 1px solid var(--accent);
+      outline-offset: -1px;
+    }
+
+    .side-buy {
+      color: var(--red);
+      font-weight: 800;
+    }
+
+    .side-sell {
+      color: var(--blue);
+      font-weight: 800;
+    }
+
+    .order-tabs {
+      flex: 0 0 auto;
+      margin: 0;
+      padding: 5px 6px;
+    }
+
+    .order-tab-pane {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 8px;
+    }
+
+    .order-tab-pane.active {
+      display: block;
+    }
+
+    .order-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .order-form .field {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .order-form .field.full,
+    .order-submit-bar,
+    .order-help {
+      grid-column: 1 / -1;
+    }
+
+    .order-form label,
+    .detail-label {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .order-form input,
+    .order-form select {
+      height: 30px;
+    }
+
+    .order-submit-bar {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      padding-top: 3px;
+    }
+
+    .order-help {
+      padding: 6px 8px;
+      border-radius: 5px;
+      background: var(--panel-soft);
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .empty-row td {
+      height: 72px;
+      color: var(--muted);
+      text-align: center !important;
+    }
+
+    .rest-console-grid {
+      display: grid;
+      grid-template-columns: minmax(360px, 50%) minmax(0, 50%);
+      gap: 8px;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .rest-history-pane {
+      display: grid;
+      grid-template-rows: auto minmax(96px, 1fr) minmax(96px, 0.8fr);
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--control-bg);
+    }
+
+    .rest-history-toolbar,
+    .response-detail-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 32px;
+      padding: 4px 7px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel-soft);
+    }
+
+    .rest-history-toolbar button {
+      min-height: 24px;
+      padding: 0 7px;
+      font-size: 11px;
+    }
+
+    .rest-history {
+      min-height: 0;
+      overflow: auto;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 11px;
+    }
+
+    .rest-history-row {
+      width: 100%;
+      min-height: 27px;
+      display: grid;
+      grid-template-columns: 74px 86px 48px minmax(0, 1fr);
+      gap: 6px;
+      align-items: center;
+      padding: 3px 7px;
+      overflow: hidden;
+      border: 0;
+      border-bottom: 1px solid var(--line-soft);
+      border-radius: 0;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+    }
+
+    .rest-history-row:hover {
+      background: var(--hover-bg);
+    }
+
+    .rest-history-row.active {
+      background: var(--active-bg);
+      color: var(--accent);
+    }
+
+    .rest-history-row span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-status.error {
+      color: var(--red);
+    }
+
+    .history-status.live {
+      color: var(--green);
+    }
+
+    .history-status.demo {
+      color: var(--amber);
+    }
+
+    .request-detail,
+    .response-detail {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .request-detail {
+      border-top: 1px solid var(--line);
+    }
+
+    .request-detail .detail-label {
+      padding: 5px 7px;
+      background: var(--panel-soft);
+    }
+
+    .request-detail pre,
+    .response-detail pre {
+      flex: 1;
+      border: 0;
+      border-radius: 0;
+    }
+
+    .response-detail {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--control-bg);
+    }
+
+    .json-grid {
+      height: 100%;
+      display: grid;
+      grid-template-columns: 42% 58%;
+      gap: 8px;
+    }
+
+    .json-grid.single {
+      grid-template-columns: 1fr;
+    }
+
+    pre {
+      height: 100%;
+      min-height: 0;
+      margin: 0;
+      padding: 10px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .mini-log {
+      height: 100%;
+      min-height: 0;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--control-bg);
+    }
+
+    .log-row {
+      display: grid;
+      grid-template-columns: 74px 70px 1fr;
+      gap: 6px;
+      min-height: 28px;
+      align-items: center;
+      padding: 4px 8px;
+      border-bottom: 1px solid var(--line-soft);
+      font-size: 12px;
+    }
+
+    .log-row:last-child {
+      border-bottom: 0;
+    }
+
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .order-result-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(4, 10, 20, 0.58);
+      backdrop-filter: blur(2px);
+    }
+
+    .order-result-layer[hidden] {
+      display: none;
+    }
+
+    .order-result-dialog {
+      width: min(440px, 100%);
+      overflow: hidden;
+      border: 1px solid var(--line-dark);
+      border-radius: 10px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .order-result-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel-soft);
+    }
+
+    .order-result-symbol {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--green-soft);
+      color: var(--green);
+      font-size: 17px;
+      font-weight: 900;
+    }
+
+    .order-result-dialog.error .order-result-symbol {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    .order-result-title {
+      min-width: 0;
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .order-result-close {
+      margin-left: auto;
+      width: 30px;
+      min-width: 30px;
+      padding: 0;
+      border-color: transparent;
+      background: transparent;
+      font-size: 18px;
+    }
+
+    .order-result-body {
+      padding: 16px;
+    }
+
+    .order-result-message {
+      margin: 0 0 14px;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.5;
+      word-break: keep-all;
+    }
+
+    .order-result-meta {
+      display: grid;
+      grid-template-columns: 82px minmax(0, 1fr);
+      margin: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--control-bg);
+    }
+
+    .order-result-meta dt,
+    .order-result-meta dd {
+      min-height: 32px;
+      margin: 0;
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .order-result-meta dt {
+      background: var(--panel-soft);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .order-result-meta dd {
+      overflow-wrap: anywhere;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+    }
+
+    .order-result-meta dt:last-of-type,
+    .order-result-meta dd:last-of-type {
+      border-bottom: 0;
+    }
+
+    .order-result-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 7px;
+      margin-top: 16px;
+    }
+
+    .order-result-actions button[hidden] {
+      display: none;
+    }
+
+    @media (max-width: 1320px) {
+      .workspace {
+        grid-template-columns: 400px minmax(460px, 1fr);
+        grid-template-rows: 86px minmax(420px, 1fr) 340px minmax(460px, 0.8fr);
+        min-height: 1346px;
+      }
+
+      .summary {
+        grid-column: 1 / 3;
+      }
+
+      .summary-body {
+        grid-template-columns: 1fr;
+      }
+
+      .ticker-strip,
+      .status-box {
+        display: none;
+      }
+
+      .left {
+        grid-column: 1;
+        grid-row: 2 / 4;
+      }
+
+      .chart-panel {
+        grid-column: 2;
+        grid-row: 2;
+      }
+
+      .quote-panel {
+        grid-column: 2;
+        grid-row: 3;
+      }
+
+      .response-panel {
+        grid-column: 1 / 3;
+        grid-row: 4;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .app {
+        height: auto;
+        min-height: 100vh;
+        overflow: auto;
+      }
+
+      .workspace {
+        display: flex;
+        flex-direction: column;
+        min-height: auto;
+      }
+
+      .summary {
+        order: 0;
+      }
+
+      .response-panel {
+        order: 1;
+      }
+
+      .left {
+        order: 2;
+      }
+
+      .panel.chart-panel {
+        order: 3;
+        min-height: 520px;
+      }
+
+      .quote-panel {
+        order: 4;
+      }
+
+      .panel {
+        min-height: 360px;
+      }
+
+      .summary {
+        min-height: 126px;
+      }
+
+      .market-token-row {
+        grid-template-columns: 1fr;
+      }
+
+      .market-switch {
+        width: 100%;
+      }
+
+      .market-switch button {
+        flex: 1;
+      }
+
+      .chart-toolbar {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .json-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .response-panel {
+        min-height: 820px;
+      }
+
+      .response-panel > .panel-body {
+        overflow: auto;
+      }
+
+      .workspace-pane.active {
+        height: auto;
+      }
+
+      .wts-grid,
+      .rest-console-grid {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+
+      .wts-pane,
+      .rest-history-pane,
+      .response-detail {
+        min-height: 330px;
+      }
+
+      .wts-pane[aria-label="주문 입력"] {
+        order: 1;
+        min-height: 390px;
+      }
+
+      .wts-pane[aria-label="체결 미체결 목록"] {
+        order: 2;
+      }
+    }
+
+    @media (min-width: 1321px) and (max-height: 900px) {
+      .workspace {
+        --summary-pane-height: 68px;
+        --bottom-pane-height: 410px;
+        grid-template-rows: var(--summary-pane-height) minmax(340px, 1fr) var(--bottom-pane-height);
+        min-height: 850px;
+      }
+    }
+
+    @media (min-width: 901px) and (max-width: 1320px) and (max-height: 900px) {
+      .workspace {
+        grid-template-rows: 68px minmax(340px, 1fr) 130px 410px;
+        min-height: 988px;
+      }
+    }
+
+    @media (min-width: 901px) and (max-height: 900px) {
+      .panel-head {
+        min-height: 36px;
+        padding: 5px 8px;
+      }
+
+      .panel-body,
+      .summary-body {
+        padding: 6px;
+      }
+
+      .connection-status {
+        min-height: 14px;
+        overflow: hidden;
+        line-height: 1.2;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .left .form-grid {
+        grid-template-columns: minmax(130px, 1fr) minmax(180px, auto);
+        align-items: end;
+        gap: 6px;
+        margin-bottom: 4px;
+      }
+
+      .left .section-line {
+        margin: 4px 0;
+      }
+
+      .wts-grid {
+        grid-template-columns: minmax(260px, 0.75fr) minmax(460px, 1.25fr);
+        gap: 6px;
+      }
+
+      .order-tabs {
+        padding: 3px 5px;
+      }
+
+      .order-tab-pane {
+        padding: 6px;
+      }
+
+      .order-form {
+        gap: 5px;
+      }
+
+      .order-form .field {
+        gap: 2px;
+      }
+
+      .order-form input,
+      .order-form select {
+        height: 28px;
+      }
+
+      .order-submit-bar {
+        padding-top: 2px;
+      }
+
+      .order-help {
+        padding: 4px 6px;
+        line-height: 1.3;
+      }
+    }
+
+    @media (min-width: 1321px) and (max-height: 700px) {
+      .workspace {
+        --summary-pane-height: 56px;
+        grid-template-rows: var(--summary-pane-height) minmax(340px, 1fr) var(--bottom-pane-height);
+        min-height: 838px;
+      }
+    }
+
+    @media (min-width: 901px) and (max-width: 1320px) and (max-height: 700px) {
+      .workspace {
+        grid-template-rows: 56px minmax(340px, 1fr) 96px 410px;
+        min-height: 942px;
+      }
+    }
+
+    @media (min-width: 901px) and (max-height: 700px) {
+      .connection-status {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="workspace">
+      <button class="grid-resizer vertical" type="button" role="separator" aria-label="왼쪽 영역 너비 조절" aria-orientation="vertical" tabindex="0" title="드래그하여 너비 조절 · 더블클릭하여 초기화" data-grid-resizer="left"></button>
+      <button class="grid-resizer vertical" type="button" role="separator" aria-label="오른쪽 영역 너비 조절" aria-orientation="vertical" tabindex="0" title="드래그하여 너비 조절 · 더블클릭하여 초기화" data-grid-resizer="right"></button>
+      <button class="grid-resizer horizontal" type="button" role="separator" aria-label="상단 요약 영역 높이 조절" aria-orientation="horizontal" tabindex="0" title="드래그하여 높이 조절 · 더블클릭하여 초기화" data-grid-resizer="summary"></button>
+      <button class="grid-resizer horizontal" type="button" role="separator" aria-label="하단 영역 높이 조절" aria-orientation="horizontal" tabindex="0" title="드래그하여 높이 조절 · 더블클릭하여 초기화" data-grid-resizer="bottom"></button>
+      <section class="panel summary" data-panel="summary">
+        <div class="summary-body">
+          <div class="brand">
+            <div class="market-token-row">
+              <div class="market-switch" role="group" aria-label="주식 시장 선택">
+                <button class="active" type="button" data-market-mode="domestic" aria-pressed="true">국내주식</button>
+                <button type="button" data-market-mode="overseas" aria-pressed="false">해외주식</button>
+              </div>
+              <div class="brand-token">
+                <input id="tokenInput" type="password" autocomplete="off" placeholder="접근 토큰 입력" aria-label="접근 토큰">
+              </div>
+            </div>
+            <div id="connectionStatus" class="connection-status" aria-live="polite">토큰이 없으면 데모로 동작합니다.</div>
+          </div>
+          <div class="ticker-strip">
+            <div class="metric">
+              <label>선택 종목</label>
+              <strong id="summaryName">삼성전자 005930</strong>
+            </div>
+            <div class="metric">
+              <label>현재가</label>
+              <strong id="summaryPrice" class="up">74,600</strong>
+            </div>
+            <div class="metric">
+              <label>등락률</label>
+              <strong id="summaryDiff" class="up">+1.22%</strong>
+            </div>
+            <div class="metric">
+              <label>거래량</label>
+              <strong id="summaryVolume">18,420,300</strong>
+            </div>
+            <div class="metric">
+              <label>차트 TR</label>
+              <strong id="summaryChartTr">t8451</strong>
+            </div>
+            <div class="metric">
+              <label>실시간 TR</label>
+              <strong id="summaryRealtimeTr">US3 / UH1</strong>
+            </div>
+          </div>
+          <div class="status-box">
+            <div class="metric">
+              <label>실행 모드</label>
+              <strong><span id="modeLabel" class="mode-pill" aria-live="polite">데모 데이터</span></strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel left" data-panel="ranking">
+        <div class="panel-head">
+          <div class="head-main">
+            <span class="panel-title" id="rankingPanelTitle">상위 종목 리스트</span>
+            <span class="tr-badge" id="rankingTrBadge">t1441 등락률 상위</span>
+            <span class="source-badge demo" id="rankingDataStatus" aria-live="polite">데모</span>
+          </div>
+          <div class="panel-actions">
+            <button class="icon-btn" type="button" title="전체화면" aria-label="상위 종목 목록 전체화면" aria-expanded="false" data-expand="ranking">□</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div class="field">
+              <label for="rankingSelect" id="rankingSelectLabel">상위 종목 TR</label>
+              <select id="rankingSelect">
+                <option value="t1441">t1441 등락률 상위</option>
+                <option value="t1452">t1452 거래량 상위</option>
+                <option value="t1463">t1463 거래대금 상위</option>
+                <option value="t1466">t1466 전일 동시간 대비 거래 급증</option>
+              </select>
+            </div>
+            <div class="row">
+              <button id="loadRankingBtn" class="primary grow">종목 조회</button>
+              <button id="demoModeBtn" class="primary grow">데모 조회</button>
+            </div>
+          </div>
+
+          <div class="section-line"></div>
+
+          <div class="ranking-table-wrap">
+            <table class="stock-table">
+              <thead>
+                <tr>
+                  <th style="width:62px;">코드</th>
+                  <th style="width:112px;">종목명</th>
+                  <th style="width:70px;">현재가</th>
+                  <th style="width:68px;">등락</th>
+                  <th id="rankingMetricHeader" style="width:92px;">거래량</th>
+                </tr>
+              </thead>
+              <tbody id="rankingBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel chart-panel" data-panel="chart">
+        <div class="panel-head">
+          <div class="head-main">
+            <span class="panel-title">차트</span>
+            <span class="tr-badge" id="chartTrBadge">t8451 (통합)주식챠트(일주월년)</span>
+            <span class="source-badge demo" id="chartDataStatus" aria-live="polite">데모</span>
+          </div>
+          <div class="panel-actions">
+            <button class="icon-btn" type="button" title="전체화면" aria-label="차트 전체화면" aria-expanded="false" data-expand="chart">□</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="chart-toolbar">
+            <select id="chartTrSelect">
+              <option value="t8451">t8451 일주월년</option>
+              <option value="t8452">t8452 N분</option>
+            </select>
+            <select id="periodSelect">
+              <option value="2">일봉</option>
+              <option value="3">주봉</option>
+              <option value="4">월봉</option>
+              <option value="5">년봉</option>
+            </select>
+            <select id="minuteSelect" disabled>
+              <option value="1">1분</option>
+              <option value="3">3분</option>
+              <option value="5" selected>5분</option>
+              <option value="10">10분</option>
+              <option value="30">30분</option>
+            </select>
+            <span class="hint" id="chartHint">종가 기준 단순이동평균(SMA) · 선택한 봉 주기 기준</span>
+            <button id="loadChartBtn">차트 조회</button>
+            <button id="toggleRealtimeBtn" class="primary">실시간 시작</button>
+          </div>
+          <div class="ma-toolbar" role="group" aria-label="이동평균선 표시">
+            <button class="ma-toggle" type="button" data-ma-period="5" aria-pressed="true" style="--ma-color: var(--ma-5)">5봉 <span class="ma-value" data-ma-value="5">—</span></button>
+            <button class="ma-toggle" type="button" data-ma-period="20" aria-pressed="true" style="--ma-color: var(--ma-20)">20봉 <span class="ma-value" data-ma-value="20">—</span></button>
+            <button class="ma-toggle" type="button" data-ma-period="60" aria-pressed="true" style="--ma-color: var(--ma-60)">60봉 <span class="ma-value" data-ma-value="60">—</span></button>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartCanvas" aria-label="선택 종목의 OHLCV 캔들 차트">캔들 차트를 표시할 수 없는 브라우저입니다.</canvas>
+            <div class="chart-watermark" id="chartWatermark">005930</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel quote-panel" data-panel="quote">
+        <div class="panel-head">
+          <div class="head-main">
+            <span class="panel-title" id="quotePanelTitle">호가 / 실시간 호가</span>
+            <span class="tr-badge" id="quoteTrBadge">t8450 통합 현재가 호가조회 + UH1 통합 호가잔량</span>
+            <span class="source-badge demo" id="quoteDataStatus" aria-live="polite">데모</span>
+          </div>
+          <div class="panel-actions">
+            <button class="icon-btn" type="button" title="전체화면" aria-label="호가 전체화면" aria-expanded="false" data-expand="quote">□</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="quote-top">
+            <div class="quote-card">
+              <label>호가시간</label>
+              <strong id="quoteTime">09:00:00</strong>
+            </div>
+            <div class="quote-card">
+              <label>매도합</label>
+              <strong id="askTotal" class="up">0</strong>
+            </div>
+            <div class="quote-card">
+              <label>매수합</label>
+              <strong id="bidTotal" class="down">0</strong>
+            </div>
+          </div>
+          <div class="orderbook" id="orderbook"></div>
+        </div>
+      </section>
+
+      <section class="panel response-panel" data-panel="rest">
+        <div class="panel-head">
+          <div class="head-main">
+            <span class="panel-title" id="responsePanelTitle">주문 / 체결</span>
+            <span class="tr-badge" id="restTrBadge">t0425 · CSPAT00601/00701/00801</span>
+            <span class="source-badge demo" id="restDataStatus" aria-live="polite">데모</span>
+          </div>
+          <div class="panel-actions">
+            <div class="view-switch" aria-label="하단 화면 선택">
+              <button class="active" type="button" aria-pressed="true" data-workspace-view="order">주문</button>
+              <button type="button" aria-pressed="false" data-workspace-view="response">응답 데이터</button>
+            </div>
+            <button class="icon-btn" type="button" title="전체화면" aria-label="응답 데이터 전체화면" aria-expanded="false" data-expand="rest">□</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="workspace-pane active" id="orderWorkspace">
+            <div class="wts-grid">
+              <section class="wts-pane" aria-label="체결 미체결 목록">
+                <div class="wts-toolbar">
+                  <div class="view-switch account-tabs" role="group" aria-label="계좌 조회 화면">
+                    <button type="button" class="active" data-account-view="orders" aria-pressed="true">체결 / 미체결</button>
+                    <button type="button" data-account-view="balance" aria-pressed="false">잔고</button>
+                  </div>
+                </div>
+                <div class="account-view" id="ordersAccountView">
+                <div class="wts-toolbar">
+                  <strong>체결 / 미체결</strong>
+                  <span class="source-badge demo" id="ordersDataStatus" aria-live="polite">데모</span>
+                  <select id="executionFilter" aria-label="체결 여부">
+                    <option value="0">전체</option>
+                    <option value="1">체결</option>
+                    <option value="2">미체결</option>
+                  </select>
+                  <button id="loadOrdersBtn" type="button">조회</button>
+                </div>
+                <div class="execution-table-wrap">
+                  <table class="execution-table">
+                    <thead>
+                      <tr>
+                        <th style="width:82px;">주문번호</th>
+                        <th style="width:72px;">종목</th>
+                        <th style="width:44px;">구분</th>
+                        <th style="width:58px;">주문</th>
+                        <th style="width:58px;">체결</th>
+                        <th style="width:58px;">미체결</th>
+                        <th style="width:76px;">주문가</th>
+                        <th style="width:76px;">체결가</th>
+                        <th style="width:90px;">상태</th>
+                        <th style="width:64px;">시간</th>
+                      </tr>
+                    </thead>
+                    <tbody id="executionBody"></tbody>
+                  </table>
+                </div>
+                </div>
+                <div class="account-view" id="balanceAccountView" hidden>
+                  <div class="wts-toolbar">
+                    <strong id="balanceTrLabel">t0424 보유 잔고</strong>
+                    <span class="source-badge demo" id="balanceDataStatus" aria-live="polite">데모</span>
+                    <button id="loadBalanceBtn" type="button">조회</button>
+                  </div>
+                  <p class="balance-note" id="balanceNote">잔고 조회 결과를 표시합니다.</p>
+                  <div class="execution-table-wrap">
+                    <table class="execution-table balance-table">
+                      <thead><tr>
+                        <th style="width:150px;">종목 / 통화</th><th>보유수량</th><th>매도가능</th><th>평균단가</th><th>현재가</th><th>평가손익</th><th>수익률</th>
+                      </tr></thead>
+                      <tbody id="balanceBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+
+              <section class="wts-pane" aria-label="주문 입력">
+                <div class="tabs order-tabs" role="tablist" aria-label="주문 종류">
+                  <button class="tab-btn active" id="newOrderTabButton" type="button" role="tab" aria-selected="true" aria-controls="newOrderTab" data-order-tab="newOrderTab">주문</button>
+                  <button class="tab-btn" id="amendOrderTabButton" type="button" role="tab" aria-selected="false" aria-controls="amendOrderTab" data-order-tab="amendOrderTab">정정</button>
+                  <button class="tab-btn" id="cancelOrderTabButton" type="button" role="tab" aria-selected="false" aria-controls="cancelOrderTab" data-order-tab="cancelOrderTab">취소</button>
+                </div>
+
+                <div class="order-tab-pane active" id="newOrderTab" role="tabpanel" aria-labelledby="newOrderTabButton">
+                  <form class="order-form" id="newOrderForm">
+                    <div class="field">
+                      <label for="newOrderCode" id="newOrderCodeLabel">종목코드</label>
+                      <input id="newOrderCode" inputmode="numeric" maxlength="6" value="005930" required>
+                    </div>
+                    <div class="field">
+                      <label for="newOrderSide">매매구분</label>
+                      <select id="newOrderSide">
+                        <option value="2">매수</option>
+                        <option value="1">매도</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="newOrderPriceType">호가유형</label>
+                      <select id="newOrderPriceType">
+                        <option value="00">지정가</option>
+                        <option value="03">시장가</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="newOrderMarket" id="newOrderMarketLabel">거래소</label>
+                      <select id="newOrderMarket">
+                        <option value="KRX">KRX</option>
+                        <option value="NXT">NXT</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="newOrderQty">주문수량</label>
+                      <input id="newOrderQty" type="number" min="1" step="1" value="1" required>
+                    </div>
+                    <div class="field">
+                      <label for="newOrderPrice">주문가격</label>
+                      <input id="newOrderPrice" type="number" min="0" step="1" value="74600" required>
+                    </div>
+                    <div class="field full">
+                      <label for="newOrderCondition">주문조건</label>
+                      <select id="newOrderCondition">
+                        <option value="0">없음</option>
+                        <option value="1">IOC</option>
+                        <option value="2">FOK</option>
+                      </select>
+                    </div>
+                    <div class="order-help" id="newOrderHelp">토큰이 없으면 데모 주문으로 처리됩니다. 토큰이 있으면 확인창을 거친 뒤 현재 서버에 주문을 전송합니다.</div>
+                    <div class="order-submit-bar">
+                      <button class="primary" type="submit">주문 전송</button>
+                    </div>
+                  </form>
+                </div>
+
+                <div class="order-tab-pane" id="amendOrderTab" role="tabpanel" aria-labelledby="amendOrderTabButton">
+                  <form class="order-form" id="amendOrderForm">
+                    <div class="field full">
+                      <label for="amendOrderNo">원주문번호</label>
+                      <input id="amendOrderNo" inputmode="numeric" required>
+                    </div>
+                    <div class="field">
+                      <label for="amendOrderCode" id="amendOrderCodeLabel">종목코드</label>
+                      <input id="amendOrderCode" inputmode="numeric" maxlength="6" required>
+                    </div>
+                    <div class="field">
+                      <label for="amendOrderPriceType">호가유형</label>
+                      <select id="amendOrderPriceType">
+                        <option value="00">지정가</option>
+                        <option value="03">시장가</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="amendOrderQty">정정수량</label>
+                      <input id="amendOrderQty" type="number" min="1" step="1" required>
+                    </div>
+                    <div class="field">
+                      <label for="amendOrderPrice">정정가격</label>
+                      <input id="amendOrderPrice" type="number" min="0" step="1" required>
+                    </div>
+                    <div class="field full">
+                      <label for="amendOrderCondition">주문조건</label>
+                      <select id="amendOrderCondition">
+                        <option value="0">없음</option>
+                        <option value="1">IOC</option>
+                        <option value="2">FOK</option>
+                      </select>
+                    </div>
+                    <div class="order-help" id="amendOrderHelp">왼쪽 주문을 선택하면 원주문번호와 종목 정보가 자동 입력됩니다.</div>
+                    <div class="order-submit-bar">
+                      <button class="primary" type="submit">정정 전송</button>
+                    </div>
+                  </form>
+                </div>
+
+                <div class="order-tab-pane" id="cancelOrderTab" role="tabpanel" aria-labelledby="cancelOrderTabButton">
+                  <form class="order-form" id="cancelOrderForm">
+                    <div class="field full">
+                      <label for="cancelOrderNo">원주문번호</label>
+                      <input id="cancelOrderNo" inputmode="numeric" required>
+                    </div>
+                    <div class="field">
+                      <label for="cancelOrderCode" id="cancelOrderCodeLabel">종목코드</label>
+                      <input id="cancelOrderCode" inputmode="numeric" maxlength="6" required>
+                    </div>
+                    <div class="field">
+                      <label for="cancelOrderQty">취소수량</label>
+                      <input id="cancelOrderQty" type="number" min="1" step="1" required>
+                    </div>
+                    <div class="order-help" id="cancelOrderHelp">미체결수량 이내에서 취소할 수 있습니다.</div>
+                    <div class="order-submit-bar">
+                      <button class="primary" type="submit">취소 전송</button>
+                    </div>
+                  </form>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <div class="workspace-pane" id="responseWorkspace">
+            <div class="tabs" role="tablist" aria-label="응답 데이터 종류">
+              <button class="tab-btn active" id="restTabButton" type="button" role="tab" aria-selected="true" aria-controls="restTab" data-tab="restTab">REST 요청/응답</button>
+              <button class="tab-btn" id="wsTabButton" type="button" role="tab" aria-selected="false" aria-controls="wsTab" data-tab="wsTab">WebSocket 수신</button>
+            </div>
+            <div class="tab-pane active" id="restTab" role="tabpanel" aria-labelledby="restTabButton">
+              <div class="rest-console-grid">
+                <div class="rest-history-pane">
+                  <div class="rest-history-toolbar">
+                    <span class="detail-label">수신 완료 순서</span>
+                    <button id="followLatestRestBtn" type="button" aria-pressed="true">최신 자동 표시</button>
+                  </div>
+                  <div class="rest-history" id="restHistory" role="log" aria-label="REST 요청 응답 이력"></div>
+                  <div class="request-detail">
+                    <span class="detail-label">선택 요청</span>
+                    <pre id="requestBody"></pre>
+                  </div>
+                </div>
+                <div class="response-detail">
+                  <div class="response-detail-head">
+                    <span class="detail-label" id="restDetailTitle">최근 응답</span>
+                  </div>
+                  <pre id="restJson"></pre>
+                </div>
+              </div>
+            </div>
+            <div class="tab-pane" id="wsTab" role="tabpanel" aria-labelledby="wsTabButton">
+              <div class="json-grid">
+                <div class="mini-log" id="eventLog"></div>
+                <pre id="wsJson"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="order-result-layer" id="orderResultLayer" hidden>
+    <section class="order-result-dialog" id="orderResultDialog" role="dialog" aria-modal="true" aria-labelledby="orderResultTitle" aria-describedby="orderResultMessage" tabindex="-1">
+      <div class="order-result-head">
+        <span class="order-result-symbol" id="orderResultSymbol" aria-hidden="true">✓</span>
+        <h2 class="order-result-title" id="orderResultTitle">주문 요청 결과</h2>
+        <button class="order-result-close" id="orderResultCloseBtn" type="button" aria-label="주문 결과 닫기">×</button>
+      </div>
+      <div class="order-result-body">
+        <p class="order-result-message" id="orderResultMessage"></p>
+        <dl class="order-result-meta">
+          <dt>요청 TR</dt>
+          <dd id="orderResultTr">-</dd>
+          <dt>응답 코드</dt>
+          <dd id="orderResultCode">-</dd>
+        </dl>
+        <div class="order-result-actions">
+          <button id="orderResultResponseBtn" type="button">응답 데이터 보기</button>
+          <button class="primary" id="orderResultConfirmBtn" type="button">확인</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const TR_META = {
+      t1441: { name: "등락률 상위", endpoint: "/stock/high-item", requestKey: "t1441InBlock", minIntervalMs: 1000 },
+      t1452: { name: "거래량 상위", endpoint: "/stock/high-item", requestKey: "t1452InBlock", minIntervalMs: 500 },
+      t1463: { name: "거래대금 상위", endpoint: "/stock/high-item", requestKey: "t1463InBlock", minIntervalMs: 1000 },
+      t1466: { name: "전일 동시간 대비 거래 급증", endpoint: "/stock/high-item", requestKey: "t1466InBlock", minIntervalMs: 1000 },
+      t8450: { name: "(통합)주식 현재가 호가조회2", endpoint: "/stock/market-data", requestKey: "t8450InBlock", minIntervalMs: 100 },
+      t8451: { name: "(통합)주식챠트(일주월년)", endpoint: "/stock/chart", requestKey: "t8451InBlock", minIntervalMs: 1000 },
+      t8452: { name: "(통합)주식챠트(N분)", endpoint: "/stock/chart", requestKey: "t8452InBlock", minIntervalMs: 1000 },
+      t0425: { name: "주식체결/미체결", endpoint: "/stock/accno", requestKey: "t0425InBlock", minIntervalMs: 500 },
+      t0424: { name: "주식잔고2", endpoint: "/stock/accno", requestKey: "t0424InBlock", minIntervalMs: 500 },
+      CSPAT00601: { name: "현물주문", endpoint: "/stock/order", requestKey: "CSPAT00601InBlock1", minIntervalMs: 100 },
+      CSPAT00701: { name: "현물정정주문", endpoint: "/stock/order", requestKey: "CSPAT00701InBlock1", minIntervalMs: 334 },
+      CSPAT00801: { name: "현물취소주문", endpoint: "/stock/order", requestKey: "CSPAT00801InBlock1", minIntervalMs: 334 },
+      g3101: { name: "해외주식 현재가", endpoint: "/overseas-stock/market-data", requestKey: "g3101InBlock", minIntervalMs: 100 },
+      g3106: { name: "해외주식 현재가 호가", endpoint: "/overseas-stock/market-data", requestKey: "g3106InBlock", minIntervalMs: 100 },
+      g3203: { name: "해외주식 N분 차트", endpoint: "/overseas-stock/chart", requestKey: "g3203InBlock", minIntervalMs: 1000 },
+      g3204: { name: "해외주식 일주월년 차트", endpoint: "/overseas-stock/chart", requestKey: "g3204InBlock", minIntervalMs: 1000 },
+      COSAQ00102: { name: "해외주식 주문체결내역", endpoint: "/overseas-stock/accno", requestKey: "COSAQ00102InBlock1", minIntervalMs: 1000, successCodes: ["00136"] },
+      COSOQ00201: { name: "해외주식 종합잔고평가", endpoint: "/overseas-stock/accno", requestKey: "COSOQ00201InBlock1", minIntervalMs: 1000, successCodes: ["00001"] },
+      COSAT00301: { name: "미국시장 주문/취소", endpoint: "/overseas-stock/order", requestKey: "COSAT00301InBlock1", minIntervalMs: 100 },
+      COSAT00311: { name: "미국시장 정정주문", endpoint: "/overseas-stock/order", requestKey: "COSAT00311InBlock1", minIntervalMs: 100 },
+      US3: { name: "통합 실시간 시세", endpoint: "WebSocket", requestKey: "tr_key" },
+      UH1: { name: "통합 호가잔량", endpoint: "WebSocket", requestKey: "tr_key" },
+      GSC: { name: "해외주식 실시간 체결", endpoint: "WebSocket", requestKey: "tr_key" },
+      GSH: { name: "해외주식 실시간 호가", endpoint: "WebSocket", requestKey: "tr_key" }
+    };
+
+
+    const sampleStocks = [
+      { code: "005930", name: "삼성전자", price: 74600, diff: 1.22, volume: 18420300, value: 1372180, volumeSurge: 128.4 },
+      { code: "000660", name: "SK하이닉스", price: 223500, diff: 2.31, volume: 4532100, value: 1012600, volumeSurge: 92.7 },
+      { code: "042520", name: "한스바이오메드", price: 25400, diff: 13.9, volume: 521615, value: 13197, volumeSurge: 682.1 },
+      { code: "002990", name: "금호건설", price: 14200, diff: 14.98, volume: 33566757, value: 474600, volumeSurge: 1540.3 },
+      { code: "058730", name: "다스코", price: 3955, diff: 12.04, volume: 16225764, value: 67242, volumeSurge: 921.6 },
+      { code: "004980", name: "성신양회", price: 9030, diff: 7.89, volume: 2011801, value: 18652, volumeSurge: 315.8 },
+      { code: "237880", name: "클리오", price: 11200, diff: 12.56, volume: 252640, value: 2753, volumeSurge: 274.2 },
+      { code: "294630", name: "서남", price: 2900, diff: 12.84, volume: 5893745, value: 18821, volumeSurge: 487.5 },
+      { code: "073240", name: "금호타이어", price: 6160, diff: 0.0, volume: 31981171, value: 0, volumeSurge: 118.9 },
+      { code: "198440", name: "강동씨앤엘", price: 1809, diff: 13.77, volume: 19537797, value: 36405, volumeSurge: 1102.7 },
+      { code: "035420", name: "NAVER", price: 187600, diff: -0.64, volume: 822304, value: 154230, volumeSurge: 74.3 },
+      { code: "035720", name: "카카오", price: 42100, diff: -1.06, volume: 1462205, value: 61570, volumeSurge: 81.5 }
+    ];
+
+    const sampleOrders = [
+      { orderNo: "9000001203", originalOrderNo: "0", code: "005930", name: "삼성전자", side: "매수", qty: 10, filledQty: 4, remainingQty: 6, orderPrice: 74600, filledPrice: 74550, status: "부분체결", orderType: "지정가", time: "10:14:22" },
+      { orderNo: "9000001198", originalOrderNo: "0", code: "000660", name: "SK하이닉스", side: "매도", qty: 3, filledQty: 3, remainingQty: 0, orderPrice: 223500, filledPrice: 223500, status: "체결", orderType: "지정가", time: "10:08:11" },
+      { orderNo: "9000001186", originalOrderNo: "0", code: "035420", name: "NAVER", side: "매수", qty: 5, filledQty: 0, remainingQty: 5, orderPrice: 187000, filledPrice: 0, status: "미체결", orderType: "지정가", time: "09:56:04" }
+    ];
+
+    // 해외주식 모의투자는 Open API에서 지원되지 않으므로 아래 값은 화면 동작 확인용 데모 데이터입니다.
+    const sampleOverseasStocks = [
+      { code: "AAPL", name: "Apple", exchange: "82", price: 232.14, diff: 1.18, volume: 42180500, value: 9792402270 },
+      { code: "MSFT", name: "Microsoft", exchange: "82", price: 418.79, diff: -0.42, volume: 18392700, value: 7702749833 },
+      { code: "NVDA", name: "NVIDIA", exchange: "82", price: 174.18, diff: 2.36, volume: 168420300, value: 29334027954 },
+      { code: "TSLA", name: "Tesla", exchange: "82", price: 338.27, diff: 3.04, volume: 98245100, value: 33233369077 },
+      { code: "AMZN", name: "Amazon", exchange: "82", price: 224.63, diff: 0.73, volume: 34711200, value: 7797087456 },
+      { code: "GOOGL", name: "Alphabet A", exchange: "82", price: 198.42, diff: -0.31, volume: 22684100, value: 4500983022 },
+      { code: "META", name: "Meta Platforms", exchange: "82", price: 731.22, diff: 1.64, volume: 14533700, value: 10627773514 },
+      { code: "AMD", name: "AMD", exchange: "82", price: 162.56, diff: -1.27, volume: 52687400, value: 8564850544 },
+      { code: "NFLX", name: "Netflix", exchange: "82", price: 1198.34, diff: 0.95, volume: 3842100, value: 4604130114 },
+      { code: "IBM", name: "IBM", exchange: "81", price: 252.41, diff: -0.18, volume: 4217300, value: 1064486593 }
+    ];
+
+    const sampleOverseasOrders = [
+      { orderNo: "8000002203", originalOrderNo: "0", code: "AAPL", name: "Apple", exchange: "82", side: "매수", qty: 5, filledQty: 2, remainingQty: 3, orderPrice: 231.80, filledPrice: 231.76, status: "부분체결", orderType: "지정가", time: "10:14:22" },
+      { orderNo: "8000002198", originalOrderNo: "0", code: "TSLA", name: "Tesla", exchange: "82", side: "매도", qty: 2, filledQty: 2, remainingQty: 0, orderPrice: 338.40, filledPrice: 338.40, status: "체결", orderType: "지정가", time: "10:08:11" },
+      { orderNo: "8000002186", originalOrderNo: "0", code: "IBM", name: "IBM", exchange: "81", side: "매수", qty: 4, filledQty: 0, remainingQty: 4, orderPrice: 251.90, filledPrice: 0, status: "미체결", orderType: "지정가", time: "09:56:04" }
+    ];
+
+    const MARKET_CONFIG = {
+      domestic: {
+        label: "국내주식",
+        rankingOptions: [
+          ["t1441", "t1441 등락률 상위"],
+          ["t1452", "t1452 거래량 상위"],
+          ["t1463", "t1463 거래대금 상위"],
+          ["t1466", "t1466 전일 동시간 대비 거래 급증"]
+        ],
+        chartOptions: [["t8451", "t8451 일주월년"], ["t8452", "t8452 N분"]]
+      },
+      overseas: {
+        label: "해외주식",
+        rankingOptions: [
+          ["overseas-rate", "g3101 대표 종목 · 등락률순"],
+          ["overseas-volume", "g3101 대표 종목 · 거래량순"],
+          ["overseas-value", "g3101 대표 종목 · 거래대금순"]
+        ],
+        chartOptions: [["g3204", "g3204 일주월년"], ["g3203", "g3203 N분"]]
+      }
+    };
+
+    const state = {
+      marketMode: "domestic",
+      selected: { ...sampleStocks[0] },
+      rankingRows: sampleStocks.slice().sort((a, b) => b.diff - a.diff),
+      candles: [],
+      movingAveragePeriods: new Set([5, 20, 60]),
+      balanceRows: [],
+      balanceStatus: "demo",
+      balanceHasMore: false,
+      connectionVersion: 0,
+      refreshInProgress: false,
+      requestBusy: {},
+      realtimeDesired: true,
+      orderbook: [],
+      orderbookTotals: { ask: 0, bid: 0 },
+      realtimeOn: false,
+      realtimeTimer: null,
+      ws: null,
+      wsClosing: false,
+      wsReconnectTimer: null,
+      wsReconnectAttempts: 0,
+      subscribedCode: "",
+      realtimeBucketKey: "",
+      lastRestTr: "t1441",
+      lastChartTr: "t8451",
+      seed: 17,
+      requestSequence: { ranking: 0, chart: 0, quote: 0, orders: 0, balance: 0 },
+      restQueues: new Map(),
+      restLastStartedAt: new Map(),
+      workspaceView: "order",
+      restHistory: [],
+      selectedRestHistoryId: null,
+      restEntrySequence: 0,
+      demoOrderRows: sampleOrders.map(row => ({ ...row })),
+      orderRows: sampleOrders.map(row => ({ ...row })),
+      selectedOrderNo: "",
+      orderStatus: "demo",
+      orderStatusLabel: "데모",
+      orderResultHistoryId: null,
+      orderResultReturnFocus: null
+    };
+
+    const els = {
+      token: document.getElementById("tokenInput"),
+      connectionStatus: document.getElementById("connectionStatus"),
+      rankingSelect: document.getElementById("rankingSelect"),
+      rankingPanelTitle: document.getElementById("rankingPanelTitle"),
+      rankingSelectLabel: document.getElementById("rankingSelectLabel"),
+      rankingBody: document.getElementById("rankingBody"),
+      rankingTrBadge: document.getElementById("rankingTrBadge"),
+      rankingDataStatus: document.getElementById("rankingDataStatus"),
+      rankingMetricHeader: document.getElementById("rankingMetricHeader"),
+      chartTrSelect: document.getElementById("chartTrSelect"),
+      periodSelect: document.getElementById("periodSelect"),
+      minuteSelect: document.getElementById("minuteSelect"),
+      chartTrBadge: document.getElementById("chartTrBadge"),
+      chartDataStatus: document.getElementById("chartDataStatus"),
+      quotePanelTitle: document.getElementById("quotePanelTitle"),
+      quoteTrBadge: document.getElementById("quoteTrBadge"),
+      responsePanelTitle: document.getElementById("responsePanelTitle"),
+      orderWorkspace: document.getElementById("orderWorkspace"),
+      responseWorkspace: document.getElementById("responseWorkspace"),
+      restTrBadge: document.getElementById("restTrBadge"),
+      restDataStatus: document.getElementById("restDataStatus"),
+      quoteDataStatus: document.getElementById("quoteDataStatus"),
+      requestBody: document.getElementById("requestBody"),
+      restJson: document.getElementById("restJson"),
+      restHistory: document.getElementById("restHistory"),
+      followLatestRestBtn: document.getElementById("followLatestRestBtn"),
+      restDetailTitle: document.getElementById("restDetailTitle"),
+      wsJson: document.getElementById("wsJson"),
+      eventLog: document.getElementById("eventLog"),
+      executionFilter: document.getElementById("executionFilter"),
+      executionBody: document.getElementById("executionBody"),
+      loadOrdersBtn: document.getElementById("loadOrdersBtn"),
+      ordersDataStatus: document.getElementById("ordersDataStatus"),
+      balanceDataStatus: document.getElementById("balanceDataStatus"),
+      balanceBody: document.getElementById("balanceBody"),
+      balanceNote: document.getElementById("balanceNote"),
+      loadBalanceBtn: document.getElementById("loadBalanceBtn"),
+      newOrderForm: document.getElementById("newOrderForm"),
+      amendOrderForm: document.getElementById("amendOrderForm"),
+      cancelOrderForm: document.getElementById("cancelOrderForm"),
+      newOrderCode: document.getElementById("newOrderCode"),
+      newOrderSide: document.getElementById("newOrderSide"),
+      newOrderPriceType: document.getElementById("newOrderPriceType"),
+      newOrderMarket: document.getElementById("newOrderMarket"),
+      newOrderQty: document.getElementById("newOrderQty"),
+      newOrderPrice: document.getElementById("newOrderPrice"),
+      newOrderCondition: document.getElementById("newOrderCondition"),
+      amendOrderNo: document.getElementById("amendOrderNo"),
+      amendOrderCode: document.getElementById("amendOrderCode"),
+      amendOrderPriceType: document.getElementById("amendOrderPriceType"),
+      amendOrderQty: document.getElementById("amendOrderQty"),
+      amendOrderPrice: document.getElementById("amendOrderPrice"),
+      amendOrderCondition: document.getElementById("amendOrderCondition"),
+      cancelOrderNo: document.getElementById("cancelOrderNo"),
+      cancelOrderCode: document.getElementById("cancelOrderCode"),
+      cancelOrderQty: document.getElementById("cancelOrderQty"),
+      orderResultLayer: document.getElementById("orderResultLayer"),
+      orderResultDialog: document.getElementById("orderResultDialog"),
+      orderResultSymbol: document.getElementById("orderResultSymbol"),
+      orderResultTitle: document.getElementById("orderResultTitle"),
+      orderResultMessage: document.getElementById("orderResultMessage"),
+      orderResultTr: document.getElementById("orderResultTr"),
+      orderResultCode: document.getElementById("orderResultCode"),
+      orderResultCloseBtn: document.getElementById("orderResultCloseBtn"),
+      orderResultResponseBtn: document.getElementById("orderResultResponseBtn"),
+      orderResultConfirmBtn: document.getElementById("orderResultConfirmBtn"),
+      chartCanvas: document.getElementById("chartCanvas"),
+      chartWatermark: document.getElementById("chartWatermark"),
+      orderbook: document.getElementById("orderbook"),
+      askTotal: document.getElementById("askTotal"),
+      bidTotal: document.getElementById("bidTotal"),
+      summaryName: document.getElementById("summaryName"),
+      summaryPrice: document.getElementById("summaryPrice"),
+      summaryDiff: document.getElementById("summaryDiff"),
+      summaryVolume: document.getElementById("summaryVolume"),
+      summaryChartTr: document.getElementById("summaryChartTr"),
+      summaryRealtimeTr: document.getElementById("summaryRealtimeTr"),
+      quoteTime: document.getElementById("quoteTime"),
+      modeLabel: document.getElementById("modeLabel")
+    };
+
+    function formatNumber(value) {
+      return Number(value || 0).toLocaleString("ko-KR");
+    }
+
+    function isOverseasMode() {
+      return state.marketMode === "overseas";
+    }
+
+    function formatPrice(value) {
+      if (value === null || value === undefined) return "—";
+      const number = Number(value || 0);
+      if (!isOverseasMode()) return formatNumber(number);
+      return `$${number.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+    }
+
+    function selectedKeySymbol(item = state.selected) {
+      return `${item.exchange || "82"}${item.code}`;
+    }
+
+    function formatDiff(value) {
+      if (value === null || value === undefined) return "—";
+      const number = Number(value || 0);
+      return `${number > 0 ? "+" : ""}${number.toFixed(2)}%`;
+    }
+
+    function diffClass(value) {
+      if (Number(value) > 0) return "up";
+      if (Number(value) < 0) return "down";
+      return "flat";
+    }
+
+    function nowTime() {
+      return new Date().toLocaleTimeString("ko-KR", { hour12: false });
+    }
+
+    function yyyymmdd(date) {
+      const yyyy = date.getFullYear();
+      const mm = String(date.getMonth() + 1).padStart(2, "0");
+      const dd = String(date.getDate()).padStart(2, "0");
+      return `${yyyy}${mm}${dd}`;
+    }
+
+    function tickSize(price) {
+      if (isOverseasMode()) return Number(price) < 1 ? 0.0001 : 0.01;
+      if (price < 2000) return 1;
+      if (price < 5000) return 5;
+      if (price < 20000) return 10;
+      if (price < 50000) return 50;
+      if (price < 200000) return 100;
+      if (price < 500000) return 500;
+      return 1000;
+    }
+
+    function nextSeed() {
+      state.seed = (state.seed * 9301 + 49297) % 233280;
+      return state.seed / 233280;
+    }
+
+    // 선택한 TR 코드에 맞춰 REST 요청 바디를 만듭니다.
+    // 초보자는 이 함수에서 "어떤 TR에 어떤 입력값이 필요한지"를 먼저 보면 됩니다.
+    function requestBodyFor(tr) {
+      const code = state.selected.code;
+      const today = new Date();
+      const before = new Date(today.getTime() - 1000 * 60 * 60 * 24 * 120);
+
+      if (tr === "g3101" || tr === "g3106") {
+        return {
+          [`${tr}InBlock`]: {
+            delaygb: "R",
+            keysymbol: selectedKeySymbol(),
+            exchcd: state.selected.exchange || "82",
+            symbol: code
+          }
+        };
+      }
+
+      if (tr === "g3204") {
+        return {
+          g3204InBlock: {
+            sujung: "Y",
+            delaygb: "R",
+            keysymbol: selectedKeySymbol(),
+            exchcd: state.selected.exchange || "82",
+            symbol: code,
+            gubun: els.periodSelect.value,
+            qrycnt: 80,
+            comp_yn: "N",
+            sdate: yyyymmdd(before),
+            edate: yyyymmdd(today),
+            cts_date: "",
+            cts_info: ""
+          }
+        };
+      }
+
+      if (tr === "g3203") {
+        return {
+          g3203InBlock: {
+            delaygb: "R",
+            keysymbol: selectedKeySymbol(),
+            exchcd: state.selected.exchange || "82",
+            symbol: code,
+            ncnt: Number(els.minuteSelect.value),
+            qrycnt: 100,
+            comp_yn: "N",
+            sdate: yyyymmdd(today),
+            edate: yyyymmdd(today),
+            cts_date: "",
+            cts_time: ""
+          }
+        };
+      }
+
+      if (tr === "COSAQ00102") {
+        return {
+          COSAQ00102InBlock1: {
+            RecCnt: 1,
+            QryTpCode: "1",
+            BkseqTpCode: "1",
+            OrdMktCode: state.selected.exchange || "82",
+            BnsTpCode: "0",
+            IsuNo: "",
+            SrtOrdNo: 999999999,
+            OrdDt: yyyymmdd(today),
+            ExecYn: els.executionFilter.value,
+            CrcyCode: "USD",
+            ThdayBnsAppYn: "0",
+            LoanBalHldYn: "0"
+          }
+        };
+      }
+
+      if (tr === "t8451") {
+        return {
+          t8451InBlock: {
+            shcode: code,
+            gubun: els.periodSelect.value,
+            qrycnt: 80,
+            sdate: yyyymmdd(before),
+            edate: yyyymmdd(today),
+            cts_date: "",
+            comp_yn: "N",
+            sujung: "Y",
+            exchgubun: "U"
+          }
+        };
+      }
+
+      if (tr === "t8452") {
+        return {
+          t8452InBlock: {
+            shcode: code,
+            ncnt: Number(els.minuteSelect.value),
+            qrycnt: 100,
+            nday: "1",
+            sdate: yyyymmdd(today),
+            stime: "090000",
+            edate: yyyymmdd(today),
+            etime: "153000",
+            cts_date: "",
+            cts_time: "",
+            comp_yn: "N",
+            exchgubun: "U"
+          }
+        };
+      }
+
+      if (tr === "t8450") {
+        return {
+          t8450InBlock: {
+            shcode: code,
+            exchgubun: "U"
+          }
+        };
+      }
+
+      if (tr === "t0424") {
+        return { t0424InBlock: { prcgb: "1", chegb: "2", dangb: "0", charge: "1", cts_expcode: "" } };
+      }
+
+      if (tr === "COSOQ00201") {
+        return { COSOQ00201InBlock1: { RecCnt: 1, BaseDt: yyyymmdd(today), CrcyCode: "ALL", AstkBalTpCode: "00" } };
+      }
+
+      if (tr === "t0425") {
+        return {
+          t0425InBlock: {
+            expcode: "",
+            chegb: els.executionFilter.value,
+            medosu: "0",
+            sortgb: "1",
+            cts_ordno: ""
+          }
+        };
+      }
+
+      if (tr === "t1452") {
+        return {
+          t1452InBlock: {
+            gubun: "0",
+            jnilgubun: "1",
+            sdiff: 0,
+            ediff: 0,
+            jc_num: 0,
+            sprice: 0,
+            eprice: 0,
+            volume: 0,
+            idx: 0
+          }
+        };
+      }
+
+      if (tr === "t1463") {
+        return {
+          t1463InBlock: {
+            gubun: "0",
+            jnilgubun: "0",
+            jc_num: 0,
+            sprice: 0,
+            eprice: 0,
+            volume: 0,
+            idx: 0,
+            jc_num2: 0,
+            exchgubun: "U"
+          }
+        };
+      }
+
+      if (tr === "t1466") {
+        return {
+          t1466InBlock: {
+            gubun: "0",
+            type1: "0",
+            type2: "0",
+            jc_num: 0,
+            sprice: 0,
+            eprice: 0,
+            volume: 0,
+            idx: 0,
+            jc_num2: 0,
+            exchgubun: "U"
+          }
+        };
+      }
+
+      return {
+        t1441InBlock: {
+          gubun1: "0",
+          gubun2: "0",
+          gubun3: "0",
+          jc_num: 0,
+          sprice: 0,
+          eprice: 0,
+          volume: 0,
+          idx: 0,
+          jc_num2: 0,
+          exchgubun: "U"
+        }
+      };
+    }
+
+    function sampleRankingRows(tr) {
+      const rows = (isOverseasMode() ? sampleOverseasStocks : sampleStocks).map(row => ({ ...row }));
+      rows.sort((a, b) => {
+        if (tr === "t1452" || tr === "overseas-volume") return b.volume - a.volume;
+        if (tr === "t1463" || tr === "overseas-value") return b.value - a.value;
+        if (tr === "t1466") return b.volumeSurge - a.volumeSurge;
+        return b.diff - a.diff;
+      });
+      return rows;
+    }
+
+    function sampleRestPayload(tr) {
+      if (tr === "t0424" || tr === "COSOQ00201") {
+        const stocks = isOverseasMode() ? sampleOverseasStocks : sampleStocks;
+        const rows = stocks.slice(0, 3).map((item, index) => {
+          const qty = (index + 1) * 3;
+          const average = Number((item.price * 0.98).toFixed(isOverseasMode() ? 4 : 0));
+          const profit = (item.price - average) * qty;
+          return tr === "t0424"
+            ? { expcode: item.code, hname: item.name, janqty: qty, mdposqt: qty, pamt: average, price: item.price, dtsunik: profit, sunikrt: profit / (average * qty) * 100 }
+            : { ShtnIsuNo: item.code, JpnMktHanglIsuNm: item.name, CrcyCode: "USD", AstkBalQty: qty, AstkSellAbleQty: qty, FcstckUprc: average, OvrsScrtsCurpri: item.price, FcurrEvalPnlAmt: profit, PnlRat: profit / (average * qty) * 100 };
+        });
+        return { rsp_cd: "00000", rsp_msg: "화면 확인용 데모 잔고", [tr === "t0424" ? "t0424OutBlock1" : "COSOQ00201OutBlock4"]: rows };
+      }
+      if (tr === "COSAQ00102") {
+        const filtered = state.demoOrderRows.filter(row => {
+          if ((row.exchange || "82") !== (state.selected.exchange || "82")) return false;
+          if (els.executionFilter.value === "1") return row.filledQty > 0 && row.remainingQty === 0;
+          if (els.executionFilter.value === "2") return row.remainingQty > 0;
+          return true;
+        });
+        return {
+          rsp_cd: "00000",
+          rsp_msg: "해외주식 데모 체결/미체결 데이터",
+          COSAQ00102OutBlock3: filtered.map(row => ({
+            OrdNo: row.orderNo,
+            OrgOrdNo: row.originalOrderNo,
+            ShtnIsuNo: row.code,
+            IsuNo: row.code,
+            BnsTpCode: row.side === "매수" ? "2" : "1",
+            OrdQty: row.qty,
+            ExecQty: row.filledQty,
+            UnercQty: row.remainingQty,
+            OvrsOrdPrc: row.orderPrice,
+            OvrsExecPrc: row.filledPrice,
+            OrdTrxPtnNm: row.status,
+            OrdprcPtnNm: row.orderType,
+            OrdTime: row.time.replaceAll(":", ""),
+            OrdMktCode: row.exchange || "82",
+            MktNm: row.exchange === "81" ? "NYSE" : "NASDAQ"
+          }))
+        };
+      }
+
+      if (tr === "g3101") {
+        return {
+          rsp_cd: "00000",
+          rsp_msg: "해외주식 데모 현재가 데이터",
+          g3101OutBlock: {
+            delaygb: "R",
+            keysymbol: selectedKeySymbol(),
+            exchcd: state.selected.exchange || "82",
+            symbol: state.selected.code,
+            korname: state.selected.name,
+            price: state.selected.price,
+            rate: state.selected.diff,
+            volume: state.selected.volume,
+            amount: state.selected.value
+          }
+        };
+      }
+
+      if (tr === "g3106") {
+        const price = state.selected.price;
+        const tick = tickSize(price);
+        const out = {
+          keysymbol: selectedKeySymbol(),
+          exchcd: state.selected.exchange || "82",
+          symbol: state.selected.code,
+          price,
+          rate: state.selected.diff,
+          volume: state.selected.volume,
+          hotime: nowTime().replaceAll(":", "")
+        };
+        for (let i = 1; i <= 10; i += 1) {
+          out[`offerho${i}`] = Number((price + tick * i).toFixed(4));
+          out[`bidho${i}`] = Number((price - tick * i).toFixed(4));
+          out[`offerrem${i}`] = state.orderbook.find(row => row.side === "ask" && row.price === out[`offerho${i}`])?.qty || 0;
+          out[`bidrem${i}`] = state.orderbook.find(row => row.side === "bid" && row.price === out[`bidho${i}`])?.qty || 0;
+        }
+        return { rsp_cd: "00000", rsp_msg: "해외주식 데모 호가 데이터", g3106OutBlock: out };
+      }
+
+      if (tr === "g3203" || tr === "g3204") {
+        return {
+          rsp_cd: "00000",
+          rsp_msg: "해외주식 데모 차트 데이터",
+          [`${tr}OutBlock`]: { keysymbol: selectedKeySymbol(), symbol: state.selected.code },
+          [`${tr}OutBlock1`]: state.candles.map(c => ({
+            date: c.date || yyyymmdd(new Date()),
+            ...(tr === "g3203" ? { loctime: c.time.replace(":", "") + "00" } : {}),
+            open: c.open,
+            high: c.high,
+            low: c.low,
+            close: c.close,
+            ...(tr === "g3203" ? { exevol: c.volume } : { volume: c.volume })
+          }))
+        };
+      }
+
+      if (tr === "t0425") {
+        const filtered = state.demoOrderRows.filter(row => {
+          if (els.executionFilter.value === "1") return row.filledQty > 0 && row.remainingQty === 0;
+          if (els.executionFilter.value === "2") return row.remainingQty > 0;
+          return true;
+        });
+        return {
+          rsp_cd: "00000",
+          rsp_msg: "데모 체결/미체결 데이터",
+          t0425OutBlock: {
+            tqty: filtered.reduce((sum, row) => sum + row.qty, 0),
+            tcheqty: filtered.reduce((sum, row) => sum + row.filledQty, 0),
+            tordrem: filtered.reduce((sum, row) => sum + row.remainingQty, 0),
+            cts_ordno: ""
+          },
+          t0425OutBlock1: filtered.map(row => ({
+            ordno: row.orderNo,
+            expcode: row.code,
+            medosu: row.side,
+            qty: row.qty,
+            price: row.orderPrice,
+            cheqty: row.filledQty,
+            cheprice: row.filledPrice,
+            ordrem: row.remainingQty,
+            status: row.status,
+            orgordno: row.originalOrderNo,
+            ordgb: row.orderType,
+            ordtime: row.time.replaceAll(":", "")
+          }))
+        };
+      }
+
+      if (tr === "t8450") {
+        const price = state.selected.price;
+        const tick = tickSize(price);
+        const out = {
+          shcode: state.selected.code,
+          hname: state.selected.name,
+          price,
+          diff: state.selected.diff,
+          volume: state.selected.volume
+        };
+        for (let i = 1; i <= 10; i += 1) {
+          out[`offerho${i}`] = price + tick * i;
+          out[`bidho${i}`] = price - tick * i;
+          out[`offerrem${i}`] = state.orderbook.find(row => row.side === "ask" && row.price === price + tick * i)?.qty || 0;
+          out[`bidrem${i}`] = state.orderbook.find(row => row.side === "bid" && row.price === price - tick * i)?.qty || 0;
+        }
+        return {
+          rsp_cd: "00000",
+          rsp_msg: "데모 현재가 호가 데이터",
+          t8450OutBlock: out
+        };
+      }
+
+      if (tr === "t8451" || tr === "t8452") {
+        const outKey = `${tr}OutBlock1`;
+        return {
+          rsp_cd: "00000",
+          rsp_msg: "데모 차트 데이터",
+          [`${tr}OutBlock`]: { shcode: state.selected.code, hname: state.selected.name },
+          [outKey]: state.candles.map(c => ({
+            date: c.date || yyyymmdd(new Date()),
+            ...(tr === "t8452" ? { time: c.time.replace(":", "") + "00" } : {}),
+            open: c.open,
+            high: c.high,
+            low: c.low,
+            close: c.close,
+            jdiff_vol: c.volume
+          }))
+        };
+      }
+
+      const rows = sampleRankingRows(tr);
+      return {
+        rsp_cd: "00000",
+        rsp_msg: "데모 상위 종목 데이터",
+        [`${tr}OutBlock`]: { idx: "0" },
+        [`${tr}OutBlock1`]: rows.map(row => ({
+          shcode: row.code,
+          hname: row.name,
+          price: row.price,
+          diff: row.diff,
+          volume: row.volume,
+          value: row.value,
+          voldiff: row.volumeSurge
+        }))
+      };
+    }
+
+    function toNumber(value, fallback = 0) {
+      if (value === null || value === undefined || value === "") return fallback;
+      const normalized = String(value).replace(/[,+%\s]/g, "");
+      const parsed = Number(normalized);
+      return Number.isFinite(parsed) ? parsed : fallback;
+    }
+
+    function firstValue(row, keys, fallback = "") {
+      for (const key of keys) {
+        const value = readValue(row, key);
+        if (value !== undefined && value !== null && String(value).trim() !== "") {
+          return value;
+        }
+      }
+      return fallback;
+    }
+
+    function normalizeFieldName(value) {
+      return String(value || "").toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
+    }
+
+    function readValue(row, key) {
+      if (!row || typeof row !== "object") return undefined;
+      if (Object.prototype.hasOwnProperty.call(row, key)) return row[key];
+      const wanted = normalizeFieldName(key);
+      for (const [rowKey, value] of Object.entries(row)) {
+        if (normalizeFieldName(rowKey) === wanted) return value;
+      }
+      return undefined;
+    }
+
+    function normalizeSymbol(value) {
+      return String(value || "").replace(/[^0-9A-Za-z]/g, "").slice(-6).padStart(6, "0");
+    }
+
+    function normalizeMarketSymbol(value, overseas = isOverseasMode()) {
+      const normalized = String(value || "").trim().toUpperCase().replace(/[^0-9A-Z.\-]/g, "");
+      if (!overseas) return normalizeSymbol(normalized);
+      return /^(81|82)[A-Z]/.test(normalized) ? normalized.slice(2) : normalized;
+    }
+
+    function rowsFromResponse(response, keys) {
+      if (response?.body) {
+        const nestedRows = rowsFromResponse(response.body, keys);
+        if (nestedRows.length) return nestedRows;
+      }
+      for (const key of keys) {
+        const value = response?.[key];
+        if (Array.isArray(value)) return value;
+        if (value && typeof value === "object") return [value];
+      }
+      return [];
+    }
+
+    // 상위 종목 TR 응답을 화면 표에서 쓰기 쉬운 공통 종목 배열로 바꿉니다.
+    function parseRankingRows(tr, response) {
+      const rows = rowsFromResponse(response, [`${tr}OutBlock1`, `${tr}OutBlock`, "OutBlock1", "outBlock1"]);
+      return rows.map(row => {
+        const code = normalizeSymbol(firstValue(row, ["shcode", "expcode", "code", "종목코드"]));
+        const price = toNumber(firstValue(row, ["price", "now", "close", "현재가"]));
+        const diff = rankingDiff(tr, row, price);
+        return {
+          code,
+          name: String(firstValue(row, ["hname", "name", "종목명"], code)).trim(),
+          price,
+          diff,
+          volume: toNumber(firstValue(row, ["volume", "vol", "jdiff_vol", "거래량"])),
+          value: toNumber(firstValue(row, ["value", "amount", "거래대금"])),
+          volumeSurge: toNumber(firstValue(row, ["voldiff", "volume_rate", "거래급등률"]))
+        };
+      }).filter(row => row.code && row.code !== "000000");
+    }
+
+    function rankingDiff(tr, row, price) {
+      const rawDiff = firstValue(row, ["diff", "rate", "drate", "change_rate", "등락률"], "");
+      const parsedDiff = toNumber(rawDiff);
+      if (tr !== "t1452" || parsedDiff !== 0) return parsedDiff;
+
+      const change = toNumber(firstValue(row, ["change", "chg", "전일대비"]));
+      if (!change || !price) return parsedDiff;
+      const sign = String(firstValue(row, ["sign", "전일대비구분"], "")).trim();
+      const signedChange = ["4", "5", "-"].includes(sign) ? -Math.abs(change) : Math.abs(change);
+      const previousClose = price - signedChange;
+      return previousClose > 0 ? signedChange / previousClose * 100 : parsedDiff;
+    }
+
+    // t8451/t8452 차트 응답을 캔들 차트용 OHLCV 구조로 바꿉니다.
+    function parseChartRows(tr, response) {
+      const rows = rowsFromResponse(response, [`${tr}OutBlock1`, "OutBlock1", "chart", "data"]);
+      return rows.map((row, index) => {
+        const open = toNumber(firstValue(row, ["open", "openprc", "시가"]));
+        const high = toNumber(firstValue(row, ["high", "highprc", "고가"]), open);
+        const low = toNumber(firstValue(row, ["low", "lowprc", "저가"]), open);
+        const close = toNumber(firstValue(row, ["close", "price", "closeprc", "종가", "현재가"]), open);
+        const date = String(firstValue(row, ["date", "날짜"], ""));
+        const time = String(firstValue(row, ["time", "loctime", "chetime", "시간"], ""));
+        const sortKey = `${date}${time}` || String(index).padStart(8, "0");
+        const timeLabel = tr === "t8452" || tr === "g3203"
+          ? formatMinuteChartLabel(date, time, index)
+          : formatDailyChartLabel(date, index);
+        return {
+          time: timeLabel,
+          sortKey,
+          open: open || close,
+          high: high || close,
+          low: low || close,
+          close,
+          volume: toNumber(firstValue(row, ["jdiff_vol", "exevol", "volume", "vol", "거래량"]))
+        };
+      }).filter(row => row.close > 0).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+    }
+
+    function formatDailyChartLabel(date, fallback) {
+      const value = String(date || "");
+      if (/^\d{8}$/.test(value)) return `${value.slice(4, 6)}/${value.slice(6, 8)}`;
+      return value || String(fallback + 1);
+    }
+
+    function formatMinuteChartLabel(date, time, fallback) {
+      const timeValue = String(time || "").replace(/[^0-9]/g, "");
+      if (timeValue.length >= 4) return `${timeValue.slice(0, 2)}:${timeValue.slice(2, 4)}`;
+      const dateValue = String(date || "");
+      if (/^\d{8}$/.test(dateValue)) return `${dateValue.slice(4, 6)}/${dateValue.slice(6, 8)}`;
+      return dateValue || String(fallback + 1);
+    }
+
+    // t8450 스냅샷과 UH1 실시간 호가 응답을 같은 호가판 구조로 정규화합니다.
+    // REST의 unx_*와 WebSocket의 unt_* 통합 잔량 필드를 우선 사용합니다.
+    function parseQuoteRows(responseOrBody) {
+      const body = responseOrBody?.t8450OutBlock || responseOrBody?.g3106OutBlock || responseOrBody?.body || responseOrBody || {};
+      const price = Math.abs(toNumber(firstValue(body, ["price", "now", "cheprice", "curprc", "현재가"]), state.selected.price));
+      const diff = toNumber(firstValue(body, ["diff", "drate", "rate", "등락률"]), state.selected.diff);
+      const volume = toNumber(firstValue(body, ["volume", "vol", "cvolume", "거래량"]), state.selected.volume);
+      const rows = [];
+      const basePrice = price || state.selected.price;
+
+      for (let i = 10; i >= 1; i -= 1) {
+        rows.push({
+          side: "ask",
+          price: Math.abs(toNumber(quoteValue(body, askPriceKeys(i), askPricePatterns(), i))),
+          qty: toNumber(quoteValue(body, askQtyKeys(i), askQtyPatterns(), i))
+        });
+      }
+      rows.push({ side: "now", price: basePrice, qty: 0 });
+      for (let i = 1; i <= 10; i += 1) {
+        rows.push({
+          side: "bid",
+          price: Math.abs(toNumber(quoteValue(body, bidPriceKeys(i), bidPricePatterns(), i))),
+          qty: toNumber(quoteValue(body, bidQtyKeys(i), bidQtyPatterns(), i))
+        });
+      }
+
+      const validLevelCount = rows.filter(row => row.side !== "now" && row.price > 0).length;
+      const rowAskTotal = rows
+        .filter(row => row.side === "ask")
+        .reduce((total, row) => total + row.qty, 0);
+      const rowBidTotal = rows
+        .filter(row => row.side === "bid")
+        .reduce((total, row) => total + row.qty, 0);
+      const askTotal = toNumber(firstValue(body, ["unt_totofferrem", "unx_offer", "totofferrem", "krx_totofferrem", "nxt_totofferrem", "offer"]), rowAskTotal);
+      const bidTotal = toNumber(firstValue(body, ["unt_totbidrem", "unx_bid", "totbidrem", "krx_totbidrem", "nxt_totbidrem", "bid"]), rowBidTotal);
+
+      return { price: basePrice, diff, volume, rows, validLevelCount, totals: { ask: askTotal, bid: bidTotal } };
+    }
+
+    function askPriceKeys(level) {
+      const two = String(level).padStart(2, "0");
+      return [
+        `offerho${level}`, `offerho${two}`, `offerho_${level}`, `offerho_${two}`,
+        `askho${level}`, `askho${two}`, `askho_${level}`, `askho_${two}`,
+        `offer_price${level}`, `offer_price${two}`, `ask_price${level}`, `ask_price${two}`,
+        `sellho${level}`, `sellho${two}`, `매도호가${level}`
+      ];
+    }
+
+    function quoteValue(body, exactKeys, patternGroups, level) {
+      const exact = firstValue(body, exactKeys, "");
+      if (exact !== "") return exact;
+      return findQuoteFieldByPattern(body, patternGroups, level);
+    }
+
+    function findQuoteFieldByPattern(body, patternGroups, level) {
+      if (!body || typeof body !== "object") return "";
+      const levelText = String(level);
+      const levelTwo = String(level).padStart(2, "0");
+      const matches = [];
+      for (const [key, value] of Object.entries(body)) {
+        const normalized = normalizeFieldName(key);
+        if (!(normalized.endsWith(levelText) || normalized.endsWith(levelTwo))) continue;
+        const matched = patternGroups.every(group => group.some(token => normalized.includes(token)));
+        if (matched && value !== undefined && value !== null && String(value).trim() !== "") {
+          matches.push({ key: normalized, value });
+        }
+      }
+      if (!matches.length) return "";
+      const integrated = matches.find(item => item.key.startsWith("unt") || item.key.startsWith("unx"));
+      return (integrated || matches[0]).value;
+    }
+
+    function askPricePatterns() {
+      return [["offer", "ask", "sell", "medo"], ["ho", "price", "prc", "hoga"]];
+    }
+
+    function bidPricePatterns() {
+      return [["bid", "buy", "mesu"], ["ho", "price", "prc", "hoga"]];
+    }
+
+    function askQtyPatterns() {
+      return [["offer", "ask", "sell", "medo"], ["rem", "jan", "qty", "volume", "cnt", "amount"]];
+    }
+
+    function bidQtyPatterns() {
+      return [["bid", "buy", "mesu"], ["rem", "jan", "qty", "volume", "cnt", "amount"]];
+    }
+
+    function bidPriceKeys(level) {
+      const two = String(level).padStart(2, "0");
+      return [
+        `bidho${level}`, `bidho${two}`, `bidho_${level}`, `bidho_${two}`,
+        `bid_price${level}`, `bid_price${two}`,
+        `buyho${level}`, `buyho${two}`, `매수호가${level}`
+      ];
+    }
+
+    function askQtyKeys(level) {
+      const two = String(level).padStart(2, "0");
+      return [
+        `unx_offerrem${level}`, `unx_offerrem${two}`, `unx_offerrem_${level}`, `unx_offerrem_${two}`,
+        `unt_offerrem${level}`, `unt_offerrem${two}`, `unt_offerrem_${level}`, `unt_offerrem_${two}`,
+        `offerrem${level}`, `offerrem${two}`, `offerrem_${level}`, `offerrem_${two}`,
+        `offerjan${level}`, `offerjan${two}`, `offerjan_${level}`, `offerjan_${two}`,
+        `askrem${level}`, `askrem${two}`, `askrem_${level}`, `askrem_${two}`,
+        `askjan${level}`, `askjan${two}`, `askjan_${level}`, `askjan_${two}`,
+        `offer_qty${level}`, `offer_qty${two}`, `ask_qty${level}`, `ask_qty${two}`,
+        `sellrem${level}`, `sellrem${two}`, `selljan${level}`, `selljan${two}`,
+        `매도잔량${level}`, `매도수량${level}`
+      ];
+    }
+
+    function bidQtyKeys(level) {
+      const two = String(level).padStart(2, "0");
+      return [
+        `unx_bidrem${level}`, `unx_bidrem${two}`, `unx_bidrem_${level}`, `unx_bidrem_${two}`,
+        `unt_bidrem${level}`, `unt_bidrem${two}`, `unt_bidrem_${level}`, `unt_bidrem_${two}`,
+        `bidrem${level}`, `bidrem${two}`, `bidrem_${level}`, `bidrem_${two}`,
+        `bidjan${level}`, `bidjan${two}`, `bidjan_${level}`, `bidjan_${two}`,
+        `bid_qty${level}`, `bid_qty${two}`,
+        `buyrem${level}`, `buyrem${two}`, `buyjan${level}`, `buyjan${two}`,
+        `매수잔량${level}`, `매수수량${level}`
+      ];
+    }
+
+    function applyQuoteData(responseOrBody) {
+      const parsed = parseQuoteRows(responseOrBody);
+      state.selected.price = parsed.price;
+      state.selected.diff = parsed.diff;
+      state.selected.volume = parsed.volume;
+      state.orderbook = parsed.rows;
+      state.orderbookTotals = parsed.totals || { ask: 0, bid: 0 };
+      renderQuoteHeader(parsed.price || state.selected.price, parsed.diff, firstValue(responseOrBody?.body || responseOrBody?.t8450OutBlock || responseOrBody?.g3106OutBlock || responseOrBody || {}, ["hotime", "loctime", "chetime"], ""));
+      renderOrderbook();
+      renderSummary();
+      return parsed;
+    }
+
+    function minuteBucketLabel(value) {
+      const digits = String(value || "").replace(/[^0-9]/g, "");
+      const current = new Date();
+      const hour = digits.length >= 4 ? Number(digits.slice(0, 2)) : current.getHours();
+      const minute = digits.length >= 4 ? Number(digits.slice(2, 4)) : current.getMinutes();
+      const unit = Math.max(1, Number(els.minuteSelect.value) || 1);
+      const bucketMinute = Math.floor(minute / unit) * unit;
+      return `${String(hour).padStart(2, "0")}:${String(bucketMinute).padStart(2, "0")}`;
+    }
+
+    function updateRealtimeCandle(body, price) {
+      const tradeVolume = Math.max(0, toNumber(firstValue(body, ["cvolume", "trdq", "체결량"], 0)));
+      const tr = els.chartTrSelect.value;
+      const timeValue = firstValue(body, ["chetime", "trdtm", "loctime", "hotime", "time"], "");
+
+      if (tr === "t8452" || tr === "g3203") {
+        const label = minuteBucketLabel(timeValue);
+        const bucketKey = `${yyyymmdd(new Date())}-${label}`;
+        const last = state.candles[state.candles.length - 1];
+        const changedBucket = state.realtimeBucketKey
+          ? state.realtimeBucketKey !== bucketKey
+          : Boolean(last && last.time !== label);
+        if (!last || changedBucket) {
+          state.candles.push({ time: label, sortKey: bucketKey, open: price, high: price, low: price, close: price, volume: tradeVolume });
+          if (state.candles.length > 500) state.candles.shift();
+        } else {
+          last.close = price;
+          last.high = Math.max(last.high, price);
+          last.low = Math.min(last.low, price);
+          last.volume += tradeVolume;
+        }
+        state.realtimeBucketKey = bucketKey;
+        return;
+      }
+
+      let last = state.candles[state.candles.length - 1];
+      if (!last) {
+        last = { time: formatDailyChartLabel(yyyymmdd(new Date()), 0), open: price, high: price, low: price, close: price, volume: 0 };
+        state.candles.push(last);
+      }
+      last.close = price;
+      last.high = Math.max(last.high, price);
+      last.low = Math.min(last.low, price);
+      last.volume += tradeVolume;
+    }
+
+    // WebSocket으로 받은 메시지를 TR별 역할에 맞게 화면에 반영합니다.
+    // 국내 US3/UH1 및 해외 GSC/GSH 메시지를 같은 화면 상태로 정규화합니다.
+    function applyRealtimeMessage(message) {
+      const trCd = message?.header?.tr_cd || message?.tr_cd;
+      const body = message?.body || message || {};
+      const overseasRealtime = trCd === "GSC" || trCd === "GSH";
+      const code = normalizeMarketSymbol(firstValue(body, ["shcode", "expcode", "symbol"], state.selected.code), overseasRealtime);
+      if (code && code !== "000000" && code !== state.selected.code) return;
+
+      if (trCd === "UH1" || trCd === "GSH") {
+        const parsedQuote = applyQuoteData(body);
+        els.quoteTime.textContent = formatDataTime(firstValue(body, ["hotime", "loctime", "kortime", "chetime"], ""));
+        setPanelStatus("quote", "live", parsedQuote.validLevelCount >= 5 ? "실시간" : "실시간 호가 없음");
+        addEvent(trCd, `${state.selected.name} 호가 갱신`);
+        return;
+      }
+
+      if (trCd === "US3" || trCd === "GSC") {
+        const price = Math.abs(toNumber(firstValue(body, ["price", "cheprice", "now"], state.selected.price)));
+        const volume = toNumber(firstValue(body, ["volume", "totq", "vol"], state.selected.volume));
+        const diff = toNumber(firstValue(body, ["drate", "diff", "rate"], state.selected.diff));
+        if (price > 0) {
+          state.selected.price = price;
+          state.selected.diff = diff;
+          state.selected.volume = volume || state.selected.volume;
+          updateRealtimeCandle(body, price);
+          setPanelStatus("chart", "live", "실시간");
+          renderSummary();
+          drawChart();
+        }
+        addEvent(trCd, `${state.selected.name} 시세 갱신`);
+      }
+    }
+
+    function formatDataTime(value) {
+      const text = String(value || "");
+      if (text.length >= 6) return `${text.slice(0, 2)}:${text.slice(2, 4)}:${text.slice(4, 6)}`;
+      return nowTime();
+    }
+
+    function delay(ms) {
+      return new Promise(resolve => window.setTimeout(resolve, ms));
+    }
+
+    async function fetchWithTimeout(url, options, timeoutMs = 15000) {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } catch (error) {
+        if (error.name === "AbortError") throw new Error(`요청 시간이 ${Math.round(timeoutMs / 1000)}초를 초과했습니다.`);
+        throw error;
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+
+    function enqueueRestCall(tr, task) {
+      const previous = state.restQueues.get(tr) || Promise.resolve();
+      const queued = previous.catch(() => {}).then(async () => {
+        const minInterval = TR_META[tr]?.minIntervalMs || 0;
+        const lastStartedAt = state.restLastStartedAt.get(tr) || 0;
+        const waitMs = Math.max(0, minInterval - (Date.now() - lastStartedAt));
+        if (waitMs > 0) await delay(waitMs);
+        state.restLastStartedAt.set(tr, Date.now());
+        return task();
+      });
+      state.restQueues.set(tr, queued);
+      queued.finally(() => {
+        if (state.restQueues.get(tr) === queued) state.restQueues.delete(tr);
+      }).catch(() => {});
+      return queued;
+    }
+
+    // 모든 REST TR 호출이 지나가는 공통 함수입니다.
+    // 토큰이 비어 있으면 학습용 데모 데이터를 돌려주고, 토큰이 있으면 실제 API를 호출합니다.
+    async function callRestTr(tr, body) {
+      const meta = TR_META[tr];
+      const token = els.token.value.trim();
+      const version = state.connectionVersion;
+
+      if (!token) {
+        return { payload: sampleRestPayload(tr), source: "demo" };
+      }
+
+      const url = apiUrl(meta.endpoint);
+      return enqueueRestCall(tr, async () => {
+        if (els.token.value.trim() !== token || state.connectionVersion !== version) throw new Error("연결 정보가 변경되어 대기 중인 요청을 취소했습니다.");
+        const response = await fetchWithTimeout(url, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json; charset=UTF-8",
+            authorization: `Bearer ${token}`,
+            tr_cd: tr,
+            tr_cont: "N",
+            tr_cont_key: ""
+          },
+          body: JSON.stringify(body)
+        });
+
+        const text = await response.text();
+        let payload;
+        try {
+          payload = JSON.parse(text);
+        } catch (error) {
+          payload = { status: response.status, raw: text };
+        }
+
+        if (els.token.value.trim() !== token || state.connectionVersion !== version) throw new Error("연결 정보가 변경되어 이전 응답을 무시했습니다.");
+
+        const responseCode = apiResponseCode(payload);
+        const failedRspCode = responseCode !== "" && !isApiSuccessCode(responseCode) && !meta.successCodes?.includes(responseCode);
+        const validBody = [payload, payload?.body].some(container => container && Object.keys(container).some(key => key.startsWith(`${tr}OutBlock`)));
+        if (!response.ok || failedRspCode || (!responseCode && !validBody)) {
+          const message = responseFieldFromContainers(payload, ["rsp_msg", "rspMsg"], "")
+            || responseFieldFromContainers(payload, ["message", "error"], "")
+            || (response.ok ? "API 응답 형식을 확인할 수 없습니다." : `HTTP ${response.status}`);
+          const requestError = new Error(`${tr} 요청 실패: ${message}`);
+          requestError.payload = payload;
+          requestError.status = response.status;
+          throw requestError;
+        }
+
+        return { payload, source: "live", hasMore: response.headers.get("tr_cont") === "Y" };
+      });
+    }
+
+
+    // 접속한 도메인을 사용하되 REST는 8080, WebSocket은 9443 포트로 연결합니다.
+    function apiUrl(path, websocket = false) {
+      if (!["http:", "https:"].includes(window.location.protocol)) {
+        throw new Error("API 연결은 HTTP 또는 HTTPS로 접속한 페이지에서 사용할 수 있습니다.");
+      }
+      const url = new URL(path, window.location.origin);
+      if (websocket) url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      url.port = websocket ? "9443" : "8080";
+      return url.href;
+    }
+
+    function showConnectionStatus(message, type = "") {
+      els.connectionStatus.textContent = message;
+      els.connectionStatus.title = message;
+      els.connectionStatus.className = `connection-status ${type}`.trim();
+    }
+
+    function hasAccessToken() {
+      return Boolean(els.token.value.trim());
+    }
+
+    function syncAuthControls() {
+      const ready = hasAccessToken();
+      document.getElementById("loadRankingBtn").style.display = ready ? "" : "none";
+      document.getElementById("demoModeBtn").style.display = "";
+      document.getElementById("demoModeBtn").textContent = ready ? "데모 전환" : "데모 조회";
+    }
+
+    function setMode(text) {
+      els.modeLabel.textContent = text;
+    }
+
+    function paintSourceBadge(target, status, label) {
+      if (!target) return;
+      target.className = `source-badge ${status}`;
+      target.textContent = label || ({ live: "실제", demo: "데모", loading: "조회 중", error: "오류", idle: "대기" }[status] || status);
+    }
+
+    function setPanelStatus(panel, status, label) {
+      paintSourceBadge(els[`${panel}DataStatus`], status, label);
+    }
+
+    function nextRequestId(panel) {
+      state.requestSequence[panel] += 1;
+      return state.requestSequence[panel];
+    }
+
+    function isCurrentRequest(panel, requestId) {
+      return state.requestSequence[panel] === requestId;
+    }
+
+    function setRequestBusy(panel, busy) {
+      state.requestBusy[panel] = busy;
+      syncRequestControls();
+    }
+
+    function syncRequestControls() {
+      const busy = state.refreshInProgress;
+      document.getElementById("loadRankingBtn").disabled = busy || Boolean(state.requestBusy.ranking);
+      document.getElementById("loadChartBtn").disabled = busy || Boolean(state.requestBusy.chart);
+      els.loadOrdersBtn.disabled = busy || Boolean(state.requestBusy.orders);
+      els.loadBalanceBtn.disabled = busy || Boolean(state.requestBusy.balance);
+      els.rankingSelect.disabled = busy;
+      els.chartTrSelect.disabled = busy;
+      els.executionFilter.disabled = busy;
+      const minute = ["t8452", "g3203"].includes(els.chartTrSelect.value);
+      els.periodSelect.disabled = busy || minute;
+      els.minuteSelect.disabled = busy || !minute;
+      document.getElementById("toggleRealtimeBtn").disabled = busy;
+      [els.newOrderForm, els.amendOrderForm, els.cancelOrderForm].forEach(form => {
+        form.querySelector('button[type="submit"]').disabled = busy || form.dataset.submitting === "true";
+      });
+    }
+
+    // 토큰/시장이 바뀌면 이전 요청과 계좌 데이터를 즉시 분리합니다.
+    function prepareConnectionRefresh() {
+      window.clearTimeout(tokenInputTimer);
+      tokenInputTimer = null;
+      stopRealtime(true);
+      state.connectionVersion += 1;
+      Object.keys(state.requestSequence).forEach(key => { state.requestSequence[key] += 1; });
+      state.requestBusy = {};
+      state.refreshInProgress = true;
+      closeOrderResult(false);
+      state.orderResultHistoryId = null;
+      state.selectedOrderNo = "";
+      [els.amendOrderNo, els.amendOrderCode, els.amendOrderQty, els.amendOrderPrice, els.cancelOrderNo, els.cancelOrderCode, els.cancelOrderQty].forEach(input => { input.value = ""; });
+      state.restHistory = [];
+      state.selectedRestHistoryId = null;
+      renderRestHistory();
+      showRestEntry(null);
+      els.wsJson.textContent = "새 연결의 실시간 데이터 수신 대기 중입니다.";
+      state.rankingRows = [];
+      state.candles = [];
+      state.orderbook = [];
+      state.orderbookTotals = { ask: 0, bid: 0 };
+      state.orderRows = [];
+      state.balanceRows = [];
+      state.balanceHasMore = false;
+      state.balanceStatus = "loading";
+      state.realtimeBucketKey = "";
+      // 종목 식별 정보만 보존하고 이전 가격/등락률/거래량은 제거합니다.
+      state.selected = stockIdentity(state.selected);
+      syncSelectedStockToOrderForm();
+      ["ranking", "chart", "quote", "balance"].forEach(panel => setPanelStatus(panel, "loading"));
+      setOrderStatus("loading");
+      setMode(hasAccessToken() ? "API 조회 준비" : "데모 준비");
+      syncAuthControls();
+      syncRequestControls();
+      renderAll();
+      return state.connectionVersion;
+    }
+
+    function stockIdentity(item) {
+      return { code: item.code, name: item.name, exchange: item.exchange, price: null, diff: null, volume: null, value: null };
+    }
+
+    // 종목 목록이 정해진 뒤 선택 종목을 조회합니다. 계좌 조회 실패는 시세 조회와 별개로 표시합니다.
+    async function refreshConnectionData(version = prepareConnectionRefresh()) {
+      const current = () => version === state.connectionVersion;
+      if (!current()) return;
+      const live = hasAccessToken();
+      showConnectionStatus(live ? "API 연결 확인 중 · 종목·차트·호가·잔고·체결 내역을 조회합니다." : "화면 확인용 데모 데이터를 불러옵니다.");
+      try {
+        if (!live) {
+          const stocks = isOverseasMode() ? sampleOverseasStocks : sampleStocks;
+          const orders = isOverseasMode() ? sampleOverseasOrders : sampleOrders;
+          state.selected = { ...stocks[0] };
+          state.demoOrderRows = orders.map(row => ({ ...row }));
+          state.seed = stockSeedValue(state.selected.code);
+        }
+        const rankingOk = await loadRanking();
+        if (!current()) return;
+        const results = await Promise.allSettled([loadChart(), loadQuote(), loadOrders(), loadBalance()]);
+        if (!current()) return;
+        const successCount = Number(rankingOk === true) + results.filter(result => result.status === "fulfilled" && result.value === true).length;
+        const complete = successCount === 5;
+        showConnectionStatus(live
+          ? (complete ? "API 조회 완료 · 종목·차트·호가·잔고·체결 내역이 갱신되었습니다. (실전/모의 계좌 유형은 별도 확인)"
+            : `API 조회 ${successCount}/5 완료 · 실패한 항목은 응답 데이터를 확인한 뒤 종목 조회로 재시도하세요.`)
+          : "데모 모드 · 화면 확인용 데이터이며 LS 모의투자 계좌와는 별개입니다.", live && !complete ? "error" : "ok");
+        setMode(live ? (complete ? "API 데이터" : successCount ? "API 일부 실패" : "API 연결 실패") : "데모 데이터");
+        state.refreshInProgress = false;
+        syncRequestControls();
+        // 인증에 실패한 토큰으로 재연결 루프를 시작하지 않습니다.
+        const marketDataOk = rankingOk === true || results.slice(0, 2).some(result => result.status === "fulfilled" && result.value === true);
+        if (state.realtimeDesired && (!live || marketDataOk)) startRealtime();
+      } catch (error) {
+        if (current()) {
+          showConnectionStatus(`조회 초기화 실패: ${error.message || error}`, "error");
+          setMode("조회 실패");
+        }
+      } finally {
+        if (current()) {
+          state.refreshInProgress = false;
+          syncRequestControls();
+          renderRanking();
+          drawChart();
+        }
+      }
+    }
+
+    function errorPayload(error) {
+      return error?.payload || { error: error?.message || String(error) };
+    }
+
+    function setRestPanel(tr, request, response, status = "demo") {
+      state.lastRestTr = tr;
+      const entry = {
+        id: ++state.restEntrySequence,
+        time: new Date(),
+        tr,
+        request,
+        response,
+        status
+      };
+      state.restHistory.push(entry);
+      if (state.restHistory.length > 200) {
+        const removed = state.restHistory.shift();
+        if (removed?.id === state.selectedRestHistoryId) state.selectedRestHistoryId = null;
+      }
+      renderRestHistory();
+      if (state.selectedRestHistoryId === null) showRestEntry(entry);
+      return entry.id;
+    }
+
+    function restStatusLabel(status) {
+      return ({ live: "LIVE", demo: "DEMO", loading: "WAIT", error: "ERROR", idle: "IDLE" }[status] || String(status).toUpperCase());
+    }
+
+    function restEntryTime(date) {
+      const time = date.toLocaleTimeString("ko-KR", { hour12: false });
+      return `${time}.${String(date.getMilliseconds()).padStart(3, "0")}`;
+    }
+
+    function currentRestEntry() {
+      if (state.selectedRestHistoryId !== null) {
+        return state.restHistory.find(entry => entry.id === state.selectedRestHistoryId) || null;
+      }
+      return state.restHistory[state.restHistory.length - 1] || null;
+    }
+
+    function renderRestHistory() {
+      const fragment = document.createDocumentFragment();
+      const latest = state.restHistory[state.restHistory.length - 1];
+      state.restHistory.forEach(entry => {
+        const button = document.createElement("button");
+        const selected = state.selectedRestHistoryId === entry.id
+          || (state.selectedRestHistoryId === null && latest?.id === entry.id);
+        button.type = "button";
+        button.className = `rest-history-row${selected ? " active" : ""}`;
+        button.dataset.restEntryId = String(entry.id);
+        button.setAttribute("aria-pressed", String(selected));
+
+        const time = document.createElement("span");
+        const tr = document.createElement("span");
+        const status = document.createElement("span");
+        const message = document.createElement("span");
+        time.textContent = restEntryTime(entry.time);
+        tr.textContent = entry.tr;
+        status.textContent = restStatusLabel(entry.status);
+        status.className = `history-status ${entry.status}`;
+        message.textContent = entry.response?.rsp_msg || TR_META[entry.tr]?.name || "REST 요청";
+        button.title = `${time.textContent} ${entry.tr} ${message.textContent}`;
+        button.append(time, tr, status, message);
+        fragment.appendChild(button);
+      });
+      els.restHistory.replaceChildren(fragment);
+      if (state.selectedRestHistoryId === null) els.restHistory.scrollTop = els.restHistory.scrollHeight;
+      els.followLatestRestBtn.classList.toggle("active", state.selectedRestHistoryId === null);
+      els.followLatestRestBtn.setAttribute("aria-pressed", String(state.selectedRestHistoryId === null));
+    }
+
+    function showRestEntry(entry) {
+      if (!entry) {
+        els.requestBody.textContent = "표시할 요청이 없습니다.";
+        els.restJson.textContent = "표시할 응답이 없습니다.";
+        els.restDetailTitle.textContent = "응답 없음";
+        if (state.workspaceView === "response") {
+          els.restTrBadge.textContent = "REST 요청 없음";
+          setPanelStatus("rest", "idle");
+        }
+        return;
+      }
+      els.requestBody.textContent = JSON.stringify(entry.request, null, 2);
+      els.restJson.textContent = JSON.stringify(entry.response, null, 2);
+      els.restDetailTitle.textContent = `${restEntryTime(entry.time)} · ${entry.tr} 응답`;
+      if (state.workspaceView === "response") {
+        els.restTrBadge.textContent = `현재 REST TR: ${entry.tr} ${TR_META[entry.tr]?.name || ""}`.trim();
+        setPanelStatus("rest", entry.status);
+      }
+    }
+
+    function selectRestEntry(id) {
+      const entry = state.restHistory.find(item => item.id === Number(id));
+      if (!entry) return;
+      state.selectedRestHistoryId = entry.id;
+      renderRestHistory();
+      showRestEntry(entry);
+    }
+
+    function followLatestRestEntry() {
+      state.selectedRestHistoryId = null;
+      renderRestHistory();
+      showRestEntry(currentRestEntry());
+    }
+
+    function setOrderStatus(status, label) {
+      state.orderStatus = status;
+      state.orderStatusLabel = label || ({ live: "실제", demo: "데모", loading: "조회 중", error: "오류", idle: "대기" }[status] || status);
+      paintSourceBadge(els.ordersDataStatus, status, state.orderStatusLabel);
+      if (state.workspaceView === "order") paintSourceBadge(els.restDataStatus, status, state.orderStatusLabel);
+    }
+
+    function setWorkspaceView(view) {
+      state.workspaceView = view === "response" ? "response" : "order";
+      els.orderWorkspace.classList.toggle("active", state.workspaceView === "order");
+      els.responseWorkspace.classList.toggle("active", state.workspaceView === "response");
+      document.querySelectorAll("[data-workspace-view]").forEach(button => {
+        const active = button.dataset.workspaceView === state.workspaceView;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+      if (state.workspaceView === "order") {
+        els.responsePanelTitle.textContent = "주문 / 체결";
+        els.restTrBadge.textContent = isOverseasMode()
+          ? "COSAQ00102 · COSAT00301/00311"
+          : "t0425 · CSPAT00601/00701/00801";
+        paintSourceBadge(els.restDataStatus, state.orderStatus, state.orderStatusLabel);
+      } else {
+        els.responsePanelTitle.textContent = "응답 데이터";
+        showRestEntry(currentRestEntry());
+      }
+    }
+
+    function replaceSelectOptions(select, options) {
+      const fragment = document.createDocumentFragment();
+      options.forEach(([value, label]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        fragment.appendChild(option);
+      });
+      select.replaceChildren(fragment);
+    }
+
+    function syncMarketUi() {
+      const overseas = isOverseasMode();
+      const config = MARKET_CONFIG[state.marketMode];
+      document.querySelectorAll("[data-market-mode]").forEach(button => {
+        const active = button.dataset.marketMode === state.marketMode;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+
+      replaceSelectOptions(els.rankingSelect, config.rankingOptions);
+      replaceSelectOptions(els.chartTrSelect, config.chartOptions);
+      replaceSelectOptions(els.newOrderMarket, overseas
+        ? [["81", "NYSE"], ["82", "NASDAQ"]]
+        : [["KRX", "KRX"], ["NXT", "NXT"]]);
+      if (overseas) els.newOrderMarket.value = state.selected.exchange || "82";
+
+      replaceSelectOptions(els.newOrderPriceType, overseas
+        ? [["00", "지정가"], ["03", "시장가(매도)"], ["M1", "LOO"], ["M2", "LOC"], ["M3", "MOO(매도)"], ["M4", "MOC(매도)"]]
+        : [["00", "지정가"], ["03", "시장가"]]);
+      replaceSelectOptions(els.amendOrderPriceType, overseas
+        ? [["00", "지정가"]]
+        : [["00", "지정가"], ["03", "시장가"]]);
+
+      els.rankingPanelTitle.textContent = overseas ? "해외주식 대표 종목" : "상위 종목 리스트";
+      els.rankingSelectLabel.textContent = overseas ? "대표 종목 정렬" : "상위 종목 TR";
+      els.quotePanelTitle.textContent = overseas ? "해외 호가 / 실시간 호가" : "호가 / 실시간 호가";
+      document.getElementById("newOrderCodeLabel").textContent = overseas ? "해외 종목코드" : "종목코드";
+      document.getElementById("amendOrderCodeLabel").textContent = overseas ? "해외 종목코드" : "종목코드";
+      document.getElementById("cancelOrderCodeLabel").textContent = overseas ? "해외 종목코드" : "종목코드";
+      document.getElementById("newOrderMarketLabel").textContent = overseas ? "미국 주문시장" : "거래소";
+
+      [els.newOrderCode, els.amendOrderCode, els.cancelOrderCode].forEach(input => {
+        input.inputMode = overseas ? "text" : "numeric";
+        input.maxLength = overseas ? 16 : 6;
+        input.placeholder = overseas ? "예: TSLA" : "숫자 6자리";
+      });
+      [els.newOrderPrice, els.amendOrderPrice].forEach(input => {
+        input.step = overseas ? "0.0001" : "1";
+      });
+      els.newOrderCondition.closest(".field").hidden = overseas;
+      els.amendOrderCondition.closest(".field").hidden = overseas;
+
+      document.getElementById("newOrderHelp").textContent = overseas
+        ? "해외주식 모의투자는 지원되지 않습니다. 토큰이 없으면 데모로 처리하며, 실거래 전 해외주식 API 권한을 확인하세요."
+        : "토큰이 없으면 데모 주문으로 처리됩니다. 토큰이 있으면 확인창을 거친 뒤 현재 서버에 주문을 전송합니다.";
+      document.getElementById("amendOrderHelp").textContent = overseas
+        ? "해외주식 정정(COSAT00311)은 가격 정정이며 OrdQty는 API 규격에 따라 0으로 전송합니다."
+        : "왼쪽 주문을 선택하면 원주문번호와 종목 정보가 자동 입력됩니다.";
+      document.getElementById("cancelOrderHelp").textContent = overseas
+        ? "해외주식 취소는 COSAT00301의 주문유형코드 08로 전송합니다."
+        : "미체결수량 이내에서 취소할 수 있습니다.";
+
+      const minuteChart = ["t8452", "g3203"].includes(els.chartTrSelect.value);
+      els.periodSelect.disabled = minuteChart;
+      els.minuteSelect.disabled = !minuteChart;
+      syncSelectedStockToOrderForm();
+      syncMarketPriceControl(els.newOrderPriceType, els.newOrderPrice);
+      syncMarketPriceControl(els.amendOrderPriceType, els.amendOrderPrice);
+      updateTrLabels();
+      setWorkspaceView(state.workspaceView);
+    }
+
+    function stockSeedValue(code) {
+      return [...String(code || "")].reduce((total, char) => (total * 31 + char.charCodeAt(0)) % 233280, 17);
+    }
+
+    async function switchMarketMode(mode) {
+      if (!MARKET_CONFIG[mode] || state.marketMode === mode) return;
+      const version = prepareConnectionRefresh();
+      state.marketMode = mode;
+      const stocks = isOverseasMode() ? sampleOverseasStocks : sampleStocks;
+      state.selected = stockIdentity(stocks[0]);
+      syncMarketUi();
+      syncRequestControls();
+      renderAll();
+      await refreshConnectionData(version);
+    }
+
+    function updateTrLabels() {
+      const rankTr = els.rankingSelect.value;
+      const chartTr = els.chartTrSelect.value;
+      els.rankingTrBadge.textContent = isOverseasMode()
+        ? `g3101 대표 종목 ${overseasRankingSortLabel(rankTr)}`
+        : `${rankTr} ${TR_META[rankTr].name}`;
+      els.chartTrBadge.textContent = `${chartTr} ${TR_META[chartTr].name}`;
+      els.rankingMetricHeader.textContent = rankingMetric(rankTr).label;
+      els.summaryChartTr.textContent = chartTr;
+      els.summaryRealtimeTr.textContent = isOverseasMode() ? "GSC / GSH" : "US3 / UH1";
+      els.quoteTrBadge.textContent = isOverseasMode()
+        ? "g3106 해외주식 현재가 호가 + GSH 해외주식 호가"
+        : "t8450 통합 현재가 호가조회 + UH1 통합 호가잔량";
+      state.lastChartTr = chartTr;
+    }
+
+    function rankingMetric(tr) {
+      if (tr === "t1463" || tr === "overseas-value") {
+        return { label: "거래대금", value: row => isOverseasMode() ? `$${formatNumber(Math.round(row.value))}` : formatNumber(row.value) };
+      }
+      if (tr === "t1466") return { label: "거래급등률", value: row => `${toNumber(row.volumeSurge).toFixed(2)}%` };
+      return { label: "거래량", value: row => formatNumber(row.volume) };
+    }
+
+    function overseasRankingSortLabel(tr) {
+      if (tr === "overseas-volume") return "거래량순";
+      if (tr === "overseas-value") return "거래대금순";
+      return "등락률순";
+    }
+
+    function renderRanking() {
+      const active = state.selected.code;
+      const metric = rankingMetric(els.rankingSelect.value);
+      const fragment = document.createDocumentFragment();
+
+      if (!state.rankingRows.length) {
+        const row = document.createElement("tr");
+        row.className = "empty-row";
+        const cell = document.createElement("td");
+        cell.colSpan = 5;
+        cell.textContent = state.refreshInProgress || state.requestBusy.ranking ? "종목 조회 중…" : "조회 결과가 없습니다. 응답 데이터를 확인해 주세요.";
+        row.appendChild(cell);
+        fragment.appendChild(row);
+      }
+
+      state.rankingRows.forEach(row => {
+        const tr = document.createElement("tr");
+        const isActive = row.code === active;
+        tr.className = isActive ? "active" : "";
+        tr.dataset.code = row.code;
+        tr.tabIndex = 0;
+        tr.setAttribute("role", "button");
+        tr.setAttribute("aria-pressed", String(isActive));
+        tr.setAttribute("aria-label", `${row.name} ${row.code} 선택`);
+
+        const values = [row.code, row.name, formatPrice(row.price), formatDiff(row.diff), metric.value(row)];
+        values.forEach((value, index) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          if (index === 1) cell.title = row.name;
+          if (index === 2 || index === 3) cell.className = diffClass(row.diff);
+          tr.appendChild(cell);
+        });
+        fragment.appendChild(tr);
+      });
+
+      els.rankingBody.replaceChildren(fragment);
+    }
+
+    function orderSide(value) {
+      const side = String(value || "").trim();
+      if (side === "2" || side.includes("매수")) return "매수";
+      if (side === "1" || side.includes("매도")) return "매도";
+      return side || "-";
+    }
+
+    function orderTime(value) {
+      const digits = String(value || "").replace(/[^0-9]/g, "");
+      if (digits.length >= 6) return `${digits.slice(0, 2)}:${digits.slice(2, 4)}:${digits.slice(4, 6)}`;
+      return String(value || "-");
+    }
+
+    function orderName(code) {
+      return state.rankingRows.find(row => row.code === code)?.name
+        || sampleOverseasStocks.find(row => row.code === code)?.name
+        || sampleStocks.find(row => row.code === code)?.name
+        || code;
+    }
+
+    function parseOrderRows(response) {
+      const rows = rowsFromResponse(response, ["t0425OutBlock1", "COSAQ00102OutBlock3", "OutBlock1", "orders", "data"]);
+      return rows.map(row => {
+        const code = normalizeMarketSymbol(firstValue(row, ["expcode", "ShtnIsuNo", "IsuNo", "shcode", "종목번호"]));
+        const qty = toNumber(firstValue(row, ["qty", "OrdQty", "주문수량"]));
+        const filledQty = toNumber(firstValue(row, ["cheqty", "ExecQty", "체결수량"]));
+        const remainingQty = toNumber(firstValue(row, ["ordrem", "UnercQty", "MrcAbleQty", "미체결잔량"]), Math.max(0, qty - filledQty));
+        return {
+          orderNo: String(firstValue(row, ["ordno", "OrdNo", "주문번호"])),
+          originalOrderNo: String(firstValue(row, ["orgordno", "OrgOrdNo", "원주문번호"], "0")),
+          code,
+          name: orderName(code),
+          exchange: String(firstValue(row, ["OrdMktCode", "RegMktCode", "거래소코드"], state.selected.exchange || "")),
+          side: orderSide(firstValue(row, ["medosu", "BnsTpNm", "BnsTpCode", "매매구분"])),
+          qty,
+          filledQty,
+          remainingQty,
+          orderPrice: toNumber(firstValue(row, ["price", "OvrsOrdPrc", "OrdPrc", "주문가격"])),
+          filledPrice: toNumber(firstValue(row, ["cheprice", "OvrsExecPrc", "ExecPrc", "체결가격"])),
+          status: String(firstValue(row, ["status", "OrdTrxPtnNm", "상태"], remainingQty > 0 ? "미체결" : "체결")),
+          orderType: String(firstValue(row, ["ordgb", "OrdprcPtnNm", "hogagb", "호가유형"], "지정가")),
+          time: orderTime(firstValue(row, ["ordtime", "OrdTime", "주문시간"]))
+        };
+      }).filter(row => row.orderNo && row.code && row.code !== "000000");
+    }
+
+    function renderOrders() {
+      const fragment = document.createDocumentFragment();
+      if (!state.orderRows.length) {
+        const row = document.createElement("tr");
+        row.className = "empty-row";
+        const cell = document.createElement("td");
+        cell.colSpan = 10;
+        cell.textContent = state.orderStatus === "loading" ? "체결 / 미체결 조회 중…"
+          : state.orderStatus === "error" ? "조회 실패 · 응답 데이터를 확인해 주세요." : "표시할 체결/미체결 내역이 없습니다.";
+        row.appendChild(cell);
+        fragment.appendChild(row);
+      } else {
+        state.orderRows.forEach(order => {
+          const row = document.createElement("tr");
+          const active = order.orderNo === state.selectedOrderNo;
+          row.className = active ? "active" : "";
+          row.dataset.orderNo = order.orderNo;
+          row.tabIndex = 0;
+          row.setAttribute("role", "button");
+          row.setAttribute("aria-pressed", String(active));
+          row.setAttribute("aria-label", `${order.name} ${order.side} 주문 ${order.orderNo} 선택`);
+          const values = [
+            order.orderNo,
+            order.name,
+            order.side,
+            formatNumber(order.qty),
+            formatNumber(order.filledQty),
+            formatNumber(order.remainingQty),
+            order.orderPrice ? formatPrice(order.orderPrice) : "-",
+            order.filledPrice ? formatPrice(order.filledPrice) : "-",
+            order.status,
+            order.time
+          ];
+          values.forEach((value, index) => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            if (index === 1) cell.title = `${order.name} ${order.code}`;
+            if (index === 2) cell.className = order.side === "매수" ? "side-buy" : order.side === "매도" ? "side-sell" : "";
+            row.appendChild(cell);
+          });
+          fragment.appendChild(row);
+        });
+      }
+      els.executionBody.replaceChildren(fragment);
+    }
+
+    function selectOrder(orderNo) {
+      const order = state.orderRows.find(row => row.orderNo === String(orderNo));
+      if (!order) return;
+      state.selectedOrderNo = order.orderNo;
+      els.amendOrderNo.value = order.orderNo;
+      els.amendOrderCode.value = order.code;
+      els.amendOrderQty.value = order.remainingQty > 0 ? order.remainingQty : "";
+      els.amendOrderPrice.value = order.orderPrice || state.selected.price;
+      els.cancelOrderNo.value = order.orderNo;
+      els.cancelOrderCode.value = order.code;
+      els.cancelOrderQty.value = order.remainingQty > 0 ? order.remainingQty : "";
+      renderOrders();
+    }
+
+    function syncSelectedStockToOrderForm() {
+      els.newOrderCode.value = state.selected.code;
+      els.newOrderPrice.value = ["03", "M3", "M4"].includes(els.newOrderPriceType.value) ? "0" : (state.selected.price ?? "");
+      if (isOverseasMode() && [...els.newOrderMarket.options].some(option => option.value === state.selected.exchange)) {
+        els.newOrderMarket.value = state.selected.exchange;
+      }
+    }
+
+    async function loadOrders() {
+      const tr = isOverseasMode() ? "COSAQ00102" : "t0425";
+      const request = requestBodyFor(tr);
+      const requestId = nextRequestId("orders");
+      setOrderStatus("loading");
+      setRequestBusy("orders", true);
+      state.orderRows = [];
+      renderOrders();
+      try {
+        const { payload, source } = await callRestTr(tr, request);
+        if (!isCurrentRequest("orders", requestId)) return;
+        state.orderRows = parseOrderRows(payload);
+        if (!state.orderRows.some(row => row.orderNo === state.selectedOrderNo)) state.selectedOrderNo = "";
+        setOrderStatus(source, state.orderRows.length ? undefined : `${source === "live" ? "실제" : "데모"} · 0건`);
+        setRestPanel(tr, request, payload, source);
+        renderOrders();
+        addEvent("REST", `${tr} 체결/미체결 ${source === "live" ? "실제 조회" : "데모 조회"}`);
+        return true;
+      } catch (error) {
+        if (!isCurrentRequest("orders", requestId)) return;
+        state.orderRows = [];
+        state.selectedOrderNo = "";
+        setOrderStatus("error");
+        setRestPanel(tr, request, errorPayload(error), "error");
+        renderOrders();
+        addEvent("오류", error.message || String(error));
+        return false;
+      } finally {
+        if (isCurrentRequest("orders", requestId)) setRequestBusy("orders", false);
+      }
+    }
+
+    function parseBalanceRows(payload, overseas = isOverseasMode()) {
+      return rowsFromResponse(payload, [overseas ? "COSOQ00201OutBlock4" : "t0424OutBlock1"]).map(row => ({
+        code: String(firstValue(row, overseas ? ["ShtnIsuNo"] : ["expcode"], "")),
+        name: String(firstValue(row, overseas ? ["JpnMktHanglIsuNm", "ShtnIsuNo"] : ["hname", "expcode"], "-")),
+        currency: overseas ? String(firstValue(row, ["CrcyCode"], "")) : "KRW",
+        qty: toNumber(firstValue(row, overseas ? ["AstkBalQty"] : ["janqty"])),
+        available: toNumber(firstValue(row, overseas ? ["AstkSellAbleQty"] : ["mdposqt"])),
+        average: toNumber(firstValue(row, overseas ? ["FcstckUprc"] : ["pamt"])),
+        price: toNumber(firstValue(row, overseas ? ["OvrsScrtsCurpri"] : ["price"])),
+        profit: toNumber(firstValue(row, overseas ? ["FcurrEvalPnlAmt"] : ["dtsunik"])),
+        rate: toNumber(firstValue(row, overseas ? ["PnlRat"] : ["sunikrt"]))
+      })).filter(row => row.code && row.qty !== 0);
+    }
+
+    function renderBalance() {
+      document.getElementById("balanceTrLabel").textContent = isOverseasMode() ? "COSOQ00201 해외 잔고" : "t0424 보유 잔고";
+      const fragment = document.createDocumentFragment();
+      if (!state.balanceRows.length) {
+        const row = document.createElement("tr");
+        row.className = "empty-row";
+        const cell = document.createElement("td");
+        cell.colSpan = 7;
+        cell.textContent = state.balanceStatus === "loading" ? "잔고 조회 중…"
+          : state.balanceStatus === "error" ? "잔고 조회 실패 · 응답 데이터를 확인해 주세요." : "표시할 보유 잔고가 없습니다.";
+        row.appendChild(cell);
+        fragment.appendChild(row);
+      }
+      state.balanceRows.forEach(item => {
+        const row = document.createElement("tr");
+        const amount = value => Number(value).toLocaleString("ko-KR", { maximumFractionDigits: item.currency === "KRW" ? 0 : 4 });
+        [ `${item.name} / ${item.currency || "통화 미확인"}`, formatNumber(item.qty), formatNumber(item.available), amount(item.average), amount(item.price), amount(item.profit), formatDiff(item.rate) ].forEach((value, index) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          if (index === 0) cell.title = `${item.name} ${item.code}`;
+          if (index >= 5) cell.className = diffClass(item.profit);
+          row.appendChild(cell);
+        });
+        fragment.appendChild(row);
+      });
+      els.balanceBody.replaceChildren(fragment);
+      els.balanceNote.textContent = state.balanceStatus === "demo" ? "화면 확인용 데모 잔고 · 실제 계좌와 무관합니다."
+        : state.balanceStatus === "loading" ? "계좌 잔고를 확인하고 있습니다."
+        : state.balanceStatus === "error" ? "조회 실패 시 이전 계좌의 잔고는 표시하지 않습니다."
+        : `첫 페이지 ${state.balanceRows.length}건 · 금액은 종목별 표시 통화 기준${state.balanceHasMore ? " · 추가 잔고가 있습니다(전체 잔고 아님)." : ""}`;
+    }
+
+    async function loadBalance() {
+      const tr = isOverseasMode() ? "COSOQ00201" : "t0424";
+      const request = requestBodyFor(tr);
+      const requestId = nextRequestId("balance");
+      state.balanceRows = [];
+      state.balanceHasMore = false;
+      state.balanceStatus = "loading";
+      setPanelStatus("balance", "loading");
+      setRequestBusy("balance", true);
+      renderBalance();
+      try {
+        const { payload, source, hasMore } = await callRestTr(tr, request);
+        if (!isCurrentRequest("balance", requestId)) return;
+        state.balanceRows = parseBalanceRows(payload);
+        state.balanceStatus = source;
+        const block = payload?.body?.t0424OutBlock || payload?.t0424OutBlock;
+        state.balanceHasMore = Boolean(hasMore || String(block?.cts_expcode || "").trim());
+        setPanelStatus("balance", source);
+        setRestPanel(tr, request, payload, source);
+        renderBalance();
+        addEvent("REST", `${tr} 잔고 ${source === "live" ? "실제 조회" : "데모 조회"}`);
+        return true;
+      } catch (error) {
+        if (!isCurrentRequest("balance", requestId)) return;
+        state.balanceStatus = "error";
+        setPanelStatus("balance", "error");
+        setRestPanel(tr, request, errorPayload(error), "error");
+        renderBalance();
+        addEvent("오류", error.message || String(error));
+        return false;
+      } finally {
+        if (isCurrentRequest("balance", requestId)) setRequestBusy("balance", false);
+      }
+    }
+
+    function stockCode(value) {
+      if (isOverseasMode()) {
+        const code = String(value || "").trim().toUpperCase();
+        if (!/^[A-Z][A-Z0-9.\-]{0,15}$/.test(code)) throw new Error("해외 종목코드는 영문으로 시작하는 16자리 이내 코드로 입력해 주세요.");
+        return code;
+      }
+      const domesticCode = String(value || "").replace(/[^0-9]/g, "");
+      if (!/^\d{6}$/.test(domesticCode)) throw new Error("종목코드는 숫자 6자리로 입력해 주세요.");
+      return domesticCode;
+    }
+
+    function positiveOrderQuantity(value, label) {
+      const quantity = Number(value);
+      if (!Number.isInteger(quantity) || quantity <= 0) throw new Error(`${label}은 1 이상의 정수여야 합니다.`);
+      return quantity;
+    }
+
+    function orderPrice(value, priceType, label) {
+      if (["03", "M3", "M4"].includes(priceType)) return 0;
+      const price = Number(value);
+      if (!Number.isFinite(price) || price <= 0) throw new Error(`${label}은 0보다 커야 합니다.`);
+      return price;
+    }
+
+    function orderMarketFor(code) {
+      return state.orderRows.find(row => row.code === code)?.exchange || state.selected.exchange || "82";
+    }
+
+    function newOrderRequest() {
+      const code = stockCode(els.newOrderCode.value);
+      const priceType = els.newOrderPriceType.value;
+      if (isOverseasMode()) {
+        if (els.newOrderSide.value === "2" && ["03", "M3", "M4"].includes(priceType)) {
+          throw new Error("해외주식 시장가·MOO·MOC는 LS API 규격상 매도 주문에서만 선택할 수 있습니다.");
+        }
+        return {
+          COSAT00301InBlock1: {
+            RecCnt: 1,
+            OrdPtnCode: els.newOrderSide.value === "1" ? "01" : "02",
+            OrgOrdNo: 0,
+            OrdMktCode: els.newOrderMarket.value,
+            IsuNo: code,
+            OrdQty: positiveOrderQuantity(els.newOrderQty.value, "주문수량"),
+            OvrsOrdPrc: orderPrice(els.newOrderPrice.value, priceType, "주문가격"),
+            OrdprcPtnCode: priceType
+          }
+        };
+      }
+      return {
+        CSPAT00601InBlock1: {
+          IsuNo: `A${code}`,
+          OrdQty: positiveOrderQuantity(els.newOrderQty.value, "주문수량"),
+          OrdPrc: orderPrice(els.newOrderPrice.value, priceType, "주문가격"),
+          BnsTpCode: els.newOrderSide.value,
+          OrdprcPtnCode: priceType,
+          MgntrnCode: "000",
+          LoanDt: "",
+          OrdCndiTpCode: els.newOrderCondition.value,
+          MbrNo: els.newOrderMarket.value
+        }
+      };
+    }
+
+    function amendOrderRequest() {
+      const priceType = els.amendOrderPriceType.value;
+      if (isOverseasMode()) {
+        const code = stockCode(els.amendOrderCode.value);
+        return {
+          COSAT00311InBlock1: {
+            RecCnt: 1,
+            OrdPtnCode: "07",
+            OrgOrdNo: positiveOrderQuantity(els.amendOrderNo.value, "원주문번호"),
+            OrdMktCode: orderMarketFor(code),
+            IsuNo: code,
+            OrdQty: 0,
+            OvrsOrdPrc: orderPrice(els.amendOrderPrice.value, priceType, "정정가격"),
+            OrdprcPtnCode: priceType
+          }
+        };
+      }
+      return {
+        CSPAT00701InBlock1: {
+          OrgOrdNo: positiveOrderQuantity(els.amendOrderNo.value, "원주문번호"),
+          IsuNo: `A${stockCode(els.amendOrderCode.value)}`,
+          OrdQty: positiveOrderQuantity(els.amendOrderQty.value, "정정수량"),
+          OrdprcPtnCode: priceType,
+          OrdCndiTpCode: els.amendOrderCondition.value,
+          OrdPrc: orderPrice(els.amendOrderPrice.value, priceType, "정정가격")
+        }
+      };
+    }
+
+    function cancelOrderRequest() {
+      if (isOverseasMode()) {
+        const code = stockCode(els.cancelOrderCode.value);
+        return {
+          COSAT00301InBlock1: {
+            RecCnt: 1,
+            OrdPtnCode: "08",
+            OrgOrdNo: positiveOrderQuantity(els.cancelOrderNo.value, "원주문번호"),
+            OrdMktCode: orderMarketFor(code),
+            IsuNo: code,
+            OrdQty: positiveOrderQuantity(els.cancelOrderQty.value, "취소수량"),
+            OvrsOrdPrc: 0,
+            OrdprcPtnCode: "00"
+          }
+        };
+      }
+      return {
+        CSPAT00801InBlock1: {
+          OrgOrdNo: positiveOrderQuantity(els.cancelOrderNo.value, "원주문번호"),
+          IsuNo: `A${stockCode(els.cancelOrderCode.value)}`,
+          OrdQty: positiveOrderQuantity(els.cancelOrderQty.value, "취소수량")
+        }
+      };
+    }
+
+    function demoOrderResponse(tr, request) {
+      const block = request[TR_META[tr].requestKey];
+      const overseasNew = tr === "COSAT00301" && block.OrdPtnCode !== "08";
+      if (tr === "CSPAT00601" || overseasNew) {
+        const orderNo = String((isOverseasMode() ? 8000002300 : 9000001300) + state.restEntrySequence + state.demoOrderRows.length);
+        const code = normalizeMarketSymbol(block.IsuNo);
+        state.demoOrderRows.unshift({
+          orderNo,
+          originalOrderNo: "0",
+          code,
+          name: orderName(code),
+          exchange: block.OrdMktCode || "",
+          side: isOverseasMode() ? (block.OrdPtnCode === "01" ? "매도" : "매수") : orderSide(block.BnsTpCode),
+          qty: block.OrdQty,
+          filledQty: 0,
+          remainingQty: block.OrdQty,
+          orderPrice: isOverseasMode() ? block.OvrsOrdPrc : block.OrdPrc,
+          filledPrice: 0,
+          status: "미체결",
+          orderType: block.OrdprcPtnCode === "03" ? "시장가" : "지정가",
+          time: nowTime()
+        });
+        const outKey = isOverseasMode() ? "COSAT00301OutBlock2" : "CSPAT00601OutBlock2";
+        return { rsp_cd: "00000", rsp_msg: `${isOverseasMode() ? "해외주식 " : ""}데모 주문이 접수되었습니다.`, [outKey]: { OrdNo: orderNo, OrdTime: nowTime().replaceAll(":", "") } };
+      }
+
+      const originalOrderNo = String(block.OrgOrdNo);
+      const target = state.demoOrderRows.find(row => row.orderNo === originalOrderNo);
+      if (tr === "CSPAT00701" || tr === "COSAT00311") {
+        if (target) {
+          if (!isOverseasMode()) {
+            target.qty = block.OrdQty;
+            target.remainingQty = Math.max(0, block.OrdQty - target.filledQty);
+          }
+          target.orderPrice = isOverseasMode() ? block.OvrsOrdPrc : block.OrdPrc;
+          target.orderType = block.OrdprcPtnCode === "03" ? "시장가" : "지정가";
+          target.status = "정정접수";
+        }
+        const outKey = isOverseasMode() ? "COSAT00311OutBlock2" : "CSPAT00701OutBlock2";
+        return { rsp_cd: "00000", rsp_msg: `${isOverseasMode() ? "해외주식 " : ""}데모 정정주문이 접수되었습니다.`, [outKey]: { OrdNo: originalOrderNo, PrntOrdNo: originalOrderNo } };
+      }
+
+      if (target) {
+        const canceled = Math.min(target.remainingQty, block.OrdQty);
+        target.remainingQty -= canceled;
+        target.status = target.remainingQty === 0 ? "취소" : "부분취소";
+      }
+      const outKey = isOverseasMode() ? "COSAT00301OutBlock2" : "CSPAT00801OutBlock2";
+      return { rsp_cd: "00000", rsp_msg: `${isOverseasMode() ? "해외주식 " : ""}데모 취소주문이 접수되었습니다.`, [outKey]: { OrdNo: originalOrderNo, PrntOrdNo: originalOrderNo } };
+    }
+
+    function responseFieldFromContainers(payload, keys, fallback = "") {
+      const containers = [payload, payload?.body, payload?.data, payload?.response];
+      for (const container of containers) {
+        const value = firstValue(container, keys, "");
+        if (value !== "") return value;
+      }
+      return fallback;
+    }
+
+    function normalizeResponseCode(value) {
+      return String(value ?? "").trim();
+    }
+
+    function apiResponseCode(payload) {
+      return normalizeResponseCode(responseFieldFromContainers(payload, ["rsp_cd", "rspCd"], ""));
+    }
+
+    function isApiSuccessCode(code) {
+      return /^0+$/.test(normalizeResponseCode(code));
+    }
+
+    function isTransportSuccessCode(code) {
+      const number = Number(normalizeResponseCode(code));
+      return Number.isInteger(number) && number >= 200 && number < 300;
+    }
+
+    function showOrderResult(tr, payload, status, historyId) {
+      const apiCode = apiResponseCode(payload);
+      const genericCode = normalizeResponseCode(responseFieldFromContainers(payload, ["code", "statusCode", "status"], ""));
+      const responseCode = apiCode || genericCode || (status === "error" ? "ERROR" : "00000");
+      const responseMessage = String(
+        responseFieldFromContainers(payload, ["rsp_msg", "rspMsg"], "")
+        || responseFieldFromContainers(payload, ["message", "error"], "")
+        || (status === "error" ? "주문 요청 중 오류가 발생했습니다." : "주문 요청 응답을 수신했습니다.")
+      );
+      const genericFailure = apiCode === ""
+        && genericCode !== ""
+        && !isApiSuccessCode(genericCode)
+        && !isTransportSuccessCode(genericCode);
+      const success = status !== "error"
+        && !genericFailure
+        && (apiCode === "" || isApiSuccessCode(apiCode));
+      const actionName = TR_META[tr]?.name || "주문";
+
+      state.orderResultHistoryId = historyId || null;
+      state.orderResultReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      els.orderResultDialog.className = `order-result-dialog ${success ? "success" : "error"}`;
+      els.orderResultSymbol.textContent = success ? "✓" : "!";
+      els.orderResultTitle.textContent = success
+        ? `${actionName} 요청이 접수되었습니다.`
+        : `${actionName} 요청에 실패했습니다.`;
+      els.orderResultMessage.textContent = responseMessage;
+      els.orderResultTr.textContent = tr;
+      els.orderResultCode.textContent = responseCode;
+      els.orderResultResponseBtn.hidden = !state.orderResultHistoryId;
+      els.orderResultLayer.hidden = false;
+      window.requestAnimationFrame(() => els.orderResultConfirmBtn.focus());
+    }
+
+    function closeOrderResult(restoreFocus = true) {
+      if (els.orderResultLayer.hidden) return;
+      els.orderResultLayer.hidden = true;
+      if (restoreFocus) state.orderResultReturnFocus?.focus?.();
+      state.orderResultReturnFocus = null;
+    }
+
+    function openOrderResultResponse() {
+      const historyId = state.orderResultHistoryId;
+      closeOrderResult(false);
+      setWorkspaceView("response");
+      if (historyId) selectRestEntry(historyId);
+      document.querySelector('[data-panel="rest"]')?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+
+    async function submitOrderAction(tr, request, summary) {
+      if (state.refreshInProgress) throw new Error("데이터 갱신이 끝난 뒤 주문해 주세요.");
+      const version = state.connectionVersion;
+      const live = hasAccessToken();
+      if (live && !window.confirm(`${summary}\n\n현재 서버에 실제 주문 요청을 전송합니다.`)) return;
+      const overseasOrderType = request.COSAT00301InBlock1?.OrdPtnCode;
+      const form = tr === "CSPAT00601" || (tr === "COSAT00301" && overseasOrderType !== "08")
+        ? els.newOrderForm
+        : tr === "CSPAT00701" || tr === "COSAT00311"
+          ? els.amendOrderForm
+          : els.cancelOrderForm;
+      const submitButton = form.querySelector('button[type="submit"]');
+      if (form.dataset.submitting === "true") return;
+      form.dataset.submitting = "true";
+      submitButton.disabled = true;
+      setOrderStatus("loading", "전송 중");
+      try {
+        let payload;
+        let source;
+        if (live) {
+          ({ payload, source } = await callRestTr(tr, request));
+        } else {
+          await delay(180);
+          if (version !== state.connectionVersion) return;
+          payload = demoOrderResponse(tr, request);
+          source = "demo";
+        }
+        if (version !== state.connectionVersion) return;
+        const historyId = setRestPanel(tr, request, payload, source);
+        setOrderStatus(source, source === "live" ? "주문 응답 수신" : "데모 주문");
+        showOrderResult(tr, payload, source, historyId);
+        renderOrders();
+        addEvent("주문", `${tr} ${TR_META[tr].name} 응답 수신`);
+        await Promise.allSettled([loadOrders(), loadBalance()]);
+      } catch (error) {
+        if (version !== state.connectionVersion) return;
+        const payload = errorPayload(error);
+        setOrderStatus("error");
+        const historyId = setRestPanel(tr, request, payload, "error");
+        showOrderResult(tr, payload, "error", historyId);
+        addEvent("오류", error.message || String(error));
+      } finally {
+        form.dataset.submitting = "false";
+        syncRequestControls();
+      }
+    }
+
+    async function selectStock(code) {
+      if (state.refreshInProgress) return;
+      const previousCode = state.selected.code;
+      const previousExchange = state.selected.exchange;
+      const found = state.rankingRows.find(item => item.code === code) || state.selected;
+      state.selected = { ...found };
+      state.seed = stockSeedValue(code);
+      state.realtimeBucketKey = "";
+      if (hasAccessToken()) {
+        state.candles = [];
+        state.orderbook = [];
+        state.orderbookTotals = { ask: 0, bid: 0 };
+        setPanelStatus("chart", "loading");
+        setPanelStatus("quote", "loading");
+      } else {
+        generateCandles();
+        generateOrderbook();
+        setPanelStatus("chart", "demo");
+        setPanelStatus("quote", "demo");
+      }
+      syncSelectedStockToOrderForm();
+      renderAll();
+      addEvent("선택", `${found.name} ${found.code}`);
+      if (state.realtimeOn && state.ws?.readyState === WebSocket.OPEN) {
+        sendWsSubscription(false, previousCode, previousExchange);
+        sendWsSubscription(true, state.selected.code);
+      }
+      const refreshTasks = [loadChart(), loadQuote()];
+      if (isOverseasMode() && previousExchange !== state.selected.exchange) refreshTasks.push(loadOrders());
+      await Promise.allSettled(refreshTasks);
+    }
+
+    function generateCandles() {
+      const tr = els.chartTrSelect.value;
+      const minuteChart = tr === "t8452" || tr === "g3203";
+      const count = minuteChart ? 96 : 80;
+      const candles = [];
+      const targetPrice = state.selected.price;
+      let close = targetPrice * (0.92 + nextSeed() * 0.12);
+      const tick = tickSize(targetPrice);
+
+      for (let i = 0; i < count; i += 1) {
+        const drift = (nextSeed() - 0.48) * tick * 16;
+        const open = Math.max(tick, Math.round(close / tick) * tick);
+        close = Math.max(tick, Math.round((open + drift) / tick) * tick);
+        const high = Math.max(open, close) + Math.round(nextSeed() * tick * 12 / tick) * tick;
+        const low = Math.max(tick, Math.min(open, close) - Math.round(nextSeed() * tick * 12 / tick) * tick);
+        const volume = Math.round(20000 + nextSeed() * 900000);
+        candles.push({
+          date: yyyymmdd(new Date(Date.now() - (minuteChart ? 0 : count - i) * 86400000)),
+          time: minuteChart ? minuteLabel(i) : dayLabel(count - i),
+          open,
+          high,
+          low,
+          close,
+          volume
+        });
+      }
+
+      const last = candles[candles.length - 1];
+      last.close = targetPrice;
+      last.high = Math.max(last.high, targetPrice);
+      last.low = Math.min(last.low, targetPrice);
+      state.candles = candles;
+    }
+
+    function dayLabel(daysAgo) {
+      const date = new Date(Date.now() - daysAgo * 86400000);
+      return `${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
+    }
+
+    function minuteLabel(index) {
+      const total = 9 * 60 + index * Number(els.minuteSelect.value);
+      const hour = Math.floor(total / 60);
+      const minute = total % 60;
+      return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+    }
+
+    function generateOrderbook() {
+      const price = state.selected.price;
+      const tick = tickSize(price);
+      const rows = [];
+      for (let i = 10; i >= 1; i -= 1) {
+        rows.push({ side: "ask", price: Number((price + tick * i).toFixed(4)), qty: Math.round(1000 + nextSeed() * 18000) });
+      }
+      rows.push({ side: "now", price, qty: Math.round(1000 + nextSeed() * 18000) });
+      for (let i = 1; i <= 10; i += 1) {
+        rows.push({ side: "bid", price: Number((price - tick * i).toFixed(4)), qty: Math.round(1000 + nextSeed() * 18000) });
+      }
+      state.orderbook = rows;
+      state.orderbookTotals = { ask: 0, bid: 0 };
+    }
+
+    function renderSummary() {
+      const item = state.selected;
+      els.summaryName.textContent = `${item.name} ${item.code}`;
+      els.summaryPrice.textContent = formatPrice(item.price);
+      els.summaryDiff.textContent = formatDiff(item.diff);
+      els.summaryVolume.textContent = item.volume === null ? "—" : formatNumber(item.volume);
+      [els.summaryPrice, els.summaryDiff].forEach(el => {
+        el.className = diffClass(item.diff);
+      });
+      els.chartWatermark.textContent = item.code;
+    }
+
+    function renderQuoteHeader(price = state.selected.price, diff = state.selected.diff, dataTime = "") {
+      els.quoteTime.textContent = price > 0 ? formatDataTime(dataTime) : "—";
+    }
+
+    function renderOrderbook() {
+      const displayRows = state.orderbook.length ? state.orderbook : parseQuoteRows({}).rows;
+      const maxQty = Math.max(...displayRows.map(row => row.qty), 1);
+      const askTotal = displayRows
+        .filter(row => row.side === "ask")
+        .reduce((total, row) => total + row.qty, 0);
+      const bidTotal = displayRows
+        .filter(row => row.side === "bid")
+        .reduce((total, row) => total + row.qty, 0);
+      const fragment = document.createDocumentFragment();
+      displayRows.forEach(row => {
+        const wrapper = document.createElement("div");
+        wrapper.className = `book-row ${row.side}`;
+
+        const price = document.createElement("div");
+        price.className = `book-price ${row.side === "ask" ? "up" : row.side === "bid" ? "down" : "flat"}`;
+        price.textContent = row.price > 0 ? formatPrice(row.price) : "-";
+
+        const bar = document.createElement("div");
+        bar.className = "book-bar";
+        const fill = document.createElement("span");
+        fill.className = "book-fill";
+        fill.style.width = row.qty > 0 ? `${Math.max(6, row.qty / maxQty * 96)}%` : "0";
+        bar.appendChild(fill);
+
+        const quantity = document.createElement("div");
+        quantity.className = "book-qty";
+        quantity.textContent = row.side === "now" ? "-" : row.price > 0 ? formatNumber(row.qty) : "-";
+        wrapper.append(price, bar, quantity);
+        fragment.appendChild(wrapper);
+      });
+      els.orderbook.replaceChildren(fragment);
+      els.askTotal.textContent = hasAccessToken() && !state.orderbook.length ? "—" : formatNumber(state.orderbookTotals.ask || askTotal);
+      els.bidTotal.textContent = hasAccessToken() && !state.orderbook.length ? "—" : formatNumber(state.orderbookTotals.bid || bidTotal);
+    }
+
+    function cssColor(name, fallback) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+    }
+
+    // 충분한 봉이 모인 시점부터만 계산합니다. 실시간 미완성 봉도 현재 종가로 반영합니다.
+    function simpleMovingAverage(candles, period) {
+      let sum = 0;
+      let validCount = 0;
+      return candles.map((candle, index) => {
+        if (Number.isFinite(candle.close)) { sum += candle.close; validCount += 1; }
+        if (index >= period && Number.isFinite(candles[index - period].close)) {
+          sum -= candles[index - period].close;
+          validCount -= 1;
+        }
+        return index >= period - 1 && validCount === period ? sum / period : null;
+      });
+    }
+
+    function drawChart() {
+      const canvas = els.chartCanvas;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const width = Math.max(320, Math.floor(rect.width));
+      const height = Math.max(140, Math.floor(rect.height));
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      const chartBackground = cssColor("--chart-bg", "#ffffff");
+      const chartGrid = cssColor("--chart-grid", "#e5ebf3");
+      const chartLabel = cssColor("--chart-label", "#7a8797");
+      const chartText = cssColor("--text", "#152033");
+      const upColor = cssColor("--red", "#d92f32");
+      const downColor = cssColor("--blue", "#2367d1");
+
+      ctx.fillStyle = chartBackground;
+      ctx.fillRect(0, 0, width, height);
+
+      const candles = state.candles;
+      const averages = new Map();
+      document.querySelectorAll("[data-ma-period]").forEach(button => {
+        const period = Number(button.dataset.maPeriod);
+        const enabled = state.movingAveragePeriods.has(period);
+        button.setAttribute("aria-pressed", String(enabled));
+        const values = simpleMovingAverage(candles, period);
+        const latest = values[values.length - 1];
+        button.querySelector("[data-ma-value]").textContent = !enabled ? "숨김" : latest == null ? "—" : formatPrice(Number(latest.toFixed(isOverseasMode() ? 4 : 0)));
+        button.title = `${period}봉 단순이동평균 · ${candles.length < period ? `${period}개 이상의 봉이 필요합니다 (현재 ${candles.length}개).` : "미완성 봉은 실시간 현재가로 계산합니다."}`;
+        if (enabled) averages.set(period, values);
+      });
+      if (!candles.length) {
+        ctx.fillStyle = chartLabel;
+        ctx.font = "13px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(state.refreshInProgress || state.requestBusy.chart ? "차트 데이터 조회 중…" : "표시할 차트 데이터가 없습니다.", width / 2, height / 2);
+        ctx.textAlign = "start";
+        return;
+      }
+
+      const padL = 16;
+      const padR = isOverseasMode() ? 86 : 72;
+      const padT = 24;
+      const padB = height < 240 ? 52 : 82;
+      const chartH = height - padT - padB;
+      const volH = padB - 30;
+      const priceMin = Math.min(...candles.map(c => c.low));
+      const priceMax = Math.max(...candles.map(c => c.high));
+      const volMax = Math.max(...candles.map(c => c.volume), 1);
+      const plotW = width - padL - padR;
+      const gap = 2;
+      const candleW = Math.max(1, plotW / candles.length - gap);
+
+      ctx.strokeStyle = chartGrid;
+      ctx.lineWidth = 1;
+      ctx.font = "11px Arial";
+      ctx.fillStyle = chartLabel;
+
+      for (let i = 0; i <= 5; i += 1) {
+        const y = padT + (chartH / 5) * i;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(width - padR, y);
+        ctx.stroke();
+        const price = priceMax - ((priceMax - priceMin) / 5) * i;
+        ctx.fillText(isOverseasMode() ? formatPrice(price) : formatNumber(Math.round(price)), width - padR + 8, y + 4);
+      }
+
+      function yPrice(price) {
+        if (priceMax === priceMin) return padT + chartH / 2;
+        return padT + (priceMax - price) / (priceMax - priceMin) * chartH;
+      }
+
+      candles.forEach((c, idx) => {
+        const x = padL + idx * (plotW / candles.length) + (plotW / candles.length - candleW) / 2;
+        const up = c.close >= c.open;
+        const color = up ? upColor : downColor;
+        const yOpen = yPrice(c.open);
+        const yClose = yPrice(c.close);
+        const yHigh = yPrice(c.high);
+        const yLow = yPrice(c.low);
+
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x + candleW / 2, yHigh);
+        ctx.lineTo(x + candleW / 2, yLow);
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        const bodyY = Math.min(yOpen, yClose);
+        const bodyH = Math.max(2, Math.abs(yOpen - yClose));
+        ctx.fillRect(x, bodyY, candleW, bodyH);
+
+        const vHeight = c.volume / volMax * volH;
+        ctx.globalAlpha = 0.34;
+        ctx.fillRect(x, height - 22 - vHeight, candleW, vHeight);
+        ctx.globalAlpha = 1;
+      });
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padL, padT, plotW, chartH);
+      ctx.clip();
+      averages.forEach((values, period) => {
+        ctx.strokeStyle = cssColor(`--ma-${period}`, "#7c3aed");
+        ctx.lineWidth = 1.5;
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        let drawing = false;
+        values.forEach((value, index) => {
+          if (value === null) { drawing = false; return; }
+          const x = padL + (index + 0.5) * plotW / candles.length;
+          if (drawing) ctx.lineTo(x, yPrice(value));
+          else ctx.moveTo(x, yPrice(value));
+          drawing = true;
+        });
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      ctx.fillStyle = chartLabel;
+      const step = Math.max(1, Math.floor(candles.length / 6));
+      for (let i = 0; i < candles.length; i += step) {
+        const x = padL + i * (plotW / candles.length);
+        ctx.fillText(candles[i].time, x, height - 8);
+      }
+
+      ctx.fillStyle = chartText;
+      ctx.font = "bold 13px Arial";
+      ctx.fillText(`${state.selected.name} ${state.selected.code}`, padL, 17);
+    }
+
+    // 화면 전체를 다시 그립니다. WebSocket JSON은 실제 수신값을 보존하기 위해 여기서 갱신하지 않습니다.
+    function renderAll() {
+      updateTrLabels();
+      renderRanking();
+      renderSummary();
+      renderQuoteHeader();
+      renderOrderbook();
+      renderOrders();
+      renderBalance();
+      drawChart();
+    }
+
+    function overseasCurrentRequest(item) {
+      return {
+        g3101InBlock: {
+          delaygb: "R",
+          keysymbol: `${item.exchange || "82"}${item.code}`,
+          exchcd: item.exchange || "82",
+          symbol: item.code
+        }
+      };
+    }
+
+    function parseOverseasCurrent(payload, fallback) {
+      const row = payload?.g3101OutBlock || payload?.body || payload || {};
+      const code = normalizeMarketSymbol(firstValue(row, ["symbol", "IsuNo", "종목코드"], fallback.code), true);
+      return {
+        ...fallback,
+        code,
+        name: String(firstValue(row, ["korname", "engname", "hname", "name"], fallback.name)),
+        exchange: String(firstValue(row, ["exchcd", "OrdMktCode"], fallback.exchange || "82")),
+        price: toNumber(firstValue(row, ["price", "close", "현재가"], ""), null),
+        diff: toNumber(firstValue(row, ["rate", "diff_rate", "등락률"], ""), null),
+        volume: toNumber(firstValue(row, ["volume", "totq", "거래량"], ""), null),
+        value: toNumber(firstValue(row, ["amount", "value", "거래대금"], ""), null)
+      };
+    }
+
+    async function loadOverseasRanking() {
+      const requestId = nextRequestId("ranking");
+      const sortMode = els.rankingSelect.value;
+      const request = { requests: sampleOverseasStocks.map(item => overseasCurrentRequest(item)) };
+      setPanelStatus("ranking", "loading");
+      setRequestBusy("ranking", true);
+      try {
+        let rows;
+        let payload;
+        let source;
+        if (!hasAccessToken()) {
+          rows = sampleRankingRows(sortMode);
+          payload = {
+            rsp_cd: "00000",
+            rsp_msg: "해외주식 대표 종목 데모 데이터",
+            notice: "Open API 모의투자에서는 해외주식을 지원하지 않습니다.",
+            g3101Results: rows
+          };
+          source = "demo";
+        } else {
+          const results = await Promise.allSettled(sampleOverseasStocks.map(async item => {
+            const result = await callRestTr("g3101", overseasCurrentRequest(item));
+            return { payload: result.payload, row: parseOverseasCurrent(result.payload, stockIdentity(item)) };
+          }));
+          if (!isCurrentRequest("ranking", requestId)) return;
+          const fulfilled = results.filter(result => result.status === "fulfilled").map(result => result.value);
+          if (!fulfilled.length) {
+            const firstFailure = results.find(result => result.status === "rejected");
+            throw firstFailure?.reason || new Error("g3101 대표 종목 조회 결과가 없습니다.");
+          }
+          rows = fulfilled.map(result => result.row);
+          payload = {
+            rsp_cd: fulfilled.length === results.length ? "00000" : "PARTIAL",
+            rsp_msg: `g3101 대표 종목 ${fulfilled.length}/${results.length}건 조회`,
+            g3101Results: fulfilled.map(result => result.payload)
+          };
+          source = "live";
+        }
+
+        rows.sort((a, b) => {
+          if (sortMode === "overseas-volume") return b.volume - a.volume;
+          if (sortMode === "overseas-value") return b.value - a.value;
+          return b.diff - a.diff;
+        });
+        if (!isCurrentRequest("ranking", requestId)) return;
+        state.rankingRows = rows;
+        state.selected = { ...(rows.find(row => row.code === state.selected.code) || rows[0] || state.selected) };
+        syncSelectedStockToOrderForm();
+        if (source === "demo") {
+          state.seed = stockSeedValue(state.selected.code);
+          generateCandles();
+          generateOrderbook();
+        }
+        setPanelStatus("ranking", source, source === "live" && rows.length < sampleOverseasStocks.length ? `실제 · ${rows.length}건` : undefined);
+        setRestPanel("g3101", request, payload, source);
+        renderAll();
+        addEvent("REST", `g3101 해외주식 대표 종목 ${source === "live" ? "실제 조회" : "데모 조회"}`);
+        return source === "demo" || rows.length === sampleOverseasStocks.length;
+      } catch (error) {
+        if (!isCurrentRequest("ranking", requestId)) return;
+        state.rankingRows = [];
+        setPanelStatus("ranking", "error");
+        setRestPanel("g3101", request, errorPayload(error), "error");
+        renderRanking();
+        addEvent("오류", error.message || String(error));
+        return false;
+      } finally {
+        if (isCurrentRequest("ranking", requestId)) setRequestBusy("ranking", false);
+      }
+    }
+
+    async function loadRanking() {
+      if (isOverseasMode()) return loadOverseasRanking();
+      const tr = els.rankingSelect.value;
+      const request = requestBodyFor(tr);
+      const requestId = nextRequestId("ranking");
+      setPanelStatus("ranking", "loading");
+      setRequestBusy("ranking", true);
+
+      try {
+        const { payload, source } = await callRestTr(tr, request);
+        if (!isCurrentRequest("ranking", requestId)) return;
+
+        const parsedRows = parseRankingRows(tr, payload);
+        state.rankingRows = parsedRows;
+        const nextSelected = parsedRows.find(row => row.code === state.selected.code) || parsedRows[0];
+        if (nextSelected) {
+          const codeChanged = nextSelected.code !== state.selected.code;
+          state.selected = { ...nextSelected };
+          syncSelectedStockToOrderForm();
+          if (source === "demo") {
+            state.realtimeBucketKey = "";
+            generateCandles();
+            generateOrderbook();
+            setPanelStatus("chart", "demo");
+            setPanelStatus("quote", "demo");
+          } else if (codeChanged) {
+              state.realtimeBucketKey = "";
+              state.candles = [];
+              state.orderbook = [];
+              state.orderbookTotals = { ask: 0, bid: 0 };
+              setPanelStatus("chart", "idle", "조회 필요");
+              setPanelStatus("quote", "idle", "조회 필요");
+          }
+        }
+
+        setPanelStatus("ranking", source, parsedRows.length ? undefined : `${source === "live" ? "실제" : "데모"} · 0건`);
+        setRestPanel(tr, request, payload, source);
+        renderAll();
+        addEvent("REST", `${tr} ${TR_META[tr].name} ${source === "live" ? "실제 조회" : "데모 조회"}`);
+        return true;
+      } catch (error) {
+        if (!isCurrentRequest("ranking", requestId)) return;
+        const payload = errorPayload(error);
+        state.rankingRows = [];
+        setPanelStatus("ranking", "error");
+        setRestPanel(tr, request, payload, "error");
+        renderRanking();
+        addEvent("오류", error.message || String(error));
+        return false;
+      } finally {
+        if (isCurrentRequest("ranking", requestId)) setRequestBusy("ranking", false);
+      }
+    }
+
+    async function loadChart() {
+      const tr = els.chartTrSelect.value;
+      const request = requestBodyFor(tr);
+      const requestId = nextRequestId("chart");
+      const demoRequest = !hasAccessToken();
+      if (demoRequest) generateCandles();
+      else state.candles = [];
+      setPanelStatus("chart", "loading");
+      setRequestBusy("chart", true);
+      drawChart();
+
+      try {
+        const { payload, source } = await callRestTr(tr, request);
+        if (!isCurrentRequest("chart", requestId)) return;
+
+        const parsedCandles = parseChartRows(tr, payload);
+        state.candles = parsedCandles;
+        state.realtimeBucketKey = "";
+        setPanelStatus("chart", source, parsedCandles.length ? undefined : `${source === "live" ? "실제" : "데모"} · 0건`);
+        setRestPanel(tr, request, payload, source);
+        renderSummary();
+        drawChart();
+        addEvent("REST", `${tr} ${TR_META[tr].name} ${source === "live" ? "실제 조회" : "데모 조회"}`);
+        return true;
+      } catch (error) {
+        if (!isCurrentRequest("chart", requestId)) return;
+        const payload = errorPayload(error);
+        state.candles = [];
+        state.realtimeBucketKey = "";
+        setPanelStatus("chart", "error");
+        setRestPanel(tr, request, payload, "error");
+        drawChart();
+        addEvent("오류", error.message || String(error));
+        return false;
+      } finally {
+        if (isCurrentRequest("chart", requestId)) { setRequestBusy("chart", false); drawChart(); }
+      }
+    }
+
+    async function loadQuote() {
+      const tr = isOverseasMode() ? "g3106" : "t8450";
+      const request = requestBodyFor(tr);
+      const requestId = nextRequestId("quote");
+      if (!hasAccessToken()) generateOrderbook();
+      setPanelStatus("quote", "loading");
+
+      try {
+        const { payload, source } = await callRestTr(tr, request);
+        if (!isCurrentRequest("quote", requestId)) return;
+
+        if (payload?.t8450OutBlock || payload?.g3106OutBlock || payload?.body) {
+          const parsedQuote = applyQuoteData(payload);
+          setPanelStatus("quote", source, parsedQuote.validLevelCount >= 5 ? undefined : `${source === "live" ? "실제" : "데모"} · 호가 0건`);
+        } else {
+          state.orderbook = [];
+          state.orderbookTotals = { ask: 0, bid: 0 };
+          renderOrderbook();
+          setPanelStatus("quote", source, `${source === "live" ? "실제" : "데모"} · 0건`);
+        }
+        setRestPanel(tr, request, payload, source);
+        addEvent("REST", `${tr} ${TR_META[tr].name} ${source === "live" ? "실제 조회" : "데모 조회"}`);
+        return true;
+      } catch (error) {
+        if (!isCurrentRequest("quote", requestId)) return;
+        const payload = errorPayload(error);
+        state.orderbook = [];
+        state.orderbookTotals = { ask: 0, bid: 0 };
+        setPanelStatus("quote", "error");
+        setRestPanel(tr, request, payload, "error");
+        renderOrderbook();
+        addEvent("오류", error.message || String(error));
+        return false;
+      }
+    }
+
+    function realtimeMessage() {
+      const overseas = isOverseasMode();
+      return {
+        header: { tr_cd: overseas ? "GSH" : "UH1" },
+        body: {
+          [overseas ? "symbol" : "shcode"]: state.selected.code,
+          hname: state.selected.name,
+          price: String(state.selected.price),
+          [overseas ? "rate" : "drate"]: String(state.selected.diff.toFixed(2)),
+          volume: String(state.selected.volume),
+          [overseas ? "loctime" : "chetime"]: nowTime().replaceAll(":", ""),
+          offerho1: String(state.orderbook.find(row => row.side === "ask")?.price || state.selected.price + tickSize(state.selected.price)),
+          bidho1: String(state.orderbook.find(row => row.side === "bid")?.price || state.selected.price - tickSize(state.selected.price)),
+          offerrem1: String(state.orderbook.find(row => row.side === "ask")?.qty || 0),
+          bidrem1: String(state.orderbook.find(row => row.side === "bid")?.qty || 0)
+        }
+      };
+    }
+
+    function updateWsJson(message) {
+      if (!message) return;
+      els.wsJson.textContent = JSON.stringify(message, null, 2);
+    }
+
+    function pushRealtimeTick() {
+      const item = state.selected;
+      const tick = tickSize(item.price);
+      const direction = nextSeed() > 0.48 ? 1 : -1;
+      const move = direction * tick * Math.max(1, Math.round(nextSeed() * 3));
+      const nextPrice = Number(Math.max(tick, item.price + move).toFixed(isOverseasMode() ? 4 : 0));
+      const qty = Math.round(10 + nextSeed() * 2800);
+      item.price = nextPrice;
+      item.diff = item.diff + direction * (0.01 + nextSeed() * 0.04);
+      item.volume += qty;
+
+      const overseas = isOverseasMode();
+      const message = overseas ? {
+        header: { tr_cd: "GSC" },
+        body: {
+          symbol: item.code,
+          price: String(item.price),
+          rate: String(item.diff.toFixed(2)),
+          trdq: String(qty),
+          totq: String(item.volume),
+          trdtm: nowTime().replaceAll(":", "")
+        }
+      } : {
+        header: { tr_cd: "US3" },
+        body: {
+          shcode: item.code,
+          hname: item.name,
+          price: String(item.price),
+          drate: String(item.diff.toFixed(2)),
+          cvolume: String(qty),
+          volume: String(item.volume),
+          chetime: nowTime().replaceAll(":", "")
+        }
+      };
+      updateWsJson(message);
+      updateRealtimeCandle(message.body, nextPrice);
+      generateOrderbook();
+      renderSummary();
+      renderQuoteHeader(nextPrice, item.diff, message.body.chetime || message.body.trdtm);
+      renderOrderbook();
+      setPanelStatus("chart", "demo", "데모 실시간");
+      setPanelStatus("quote", "demo", "데모 실시간");
+      drawChart();
+      addEvent(overseas ? "GSC" : "US3", `${item.name} 시세 갱신 ${formatPrice(nextPrice)}`);
+    }
+
+    function toggleRealtime() {
+      if (state.realtimeOn) {
+        stopRealtime();
+        return;
+      }
+      startRealtime();
+    }
+
+    function startRealtime() {
+      if (state.realtimeOn || state.refreshInProgress) return;
+      state.realtimeDesired = true;
+      state.realtimeOn = true;
+      state.wsClosing = false;
+      state.wsReconnectAttempts = 0;
+      document.getElementById("toggleRealtimeBtn").textContent = "실시간 정지";
+      setMode(els.token.value.trim() ? "WebSocket 준비" : "실시간 데모");
+      subscribeWebSocket();
+      if (!els.token.value.trim()) {
+        state.realtimeTimer = window.setInterval(pushRealtimeTick, 1300);
+      }
+      addEvent(isOverseasMode() ? "GSH" : "UH1", "실시간 호가 시작");
+    }
+
+    function stopRealtime(preserveIntent = false) {
+      if (!preserveIntent) state.realtimeDesired = false;
+      state.realtimeOn = false;
+      state.wsClosing = true;
+      document.getElementById("toggleRealtimeBtn").textContent = "실시간 시작";
+      if (state.realtimeTimer) window.clearInterval(state.realtimeTimer);
+      state.realtimeTimer = null;
+      if (state.wsReconnectTimer) window.clearTimeout(state.wsReconnectTimer);
+      state.wsReconnectTimer = null;
+      if (state.ws) {
+        try {
+          sendWsSubscription(false, state.subscribedCode || state.selected.code);
+          state.ws.close();
+        } catch (error) {
+          /* 데모 화면에서는 종료 중 발생한 오류를 치명 오류로 다루지 않습니다. */
+        }
+      }
+      state.ws = null;
+      state.subscribedCode = "";
+      setMode(`${MARKET_CONFIG[state.marketMode].label} ${hasAccessToken() ? "API" : "데모"}`);
+      addEvent(isOverseasMode() ? "GSH" : "UH1", "실시간 호가 정지");
+    }
+
+    // 선택 종목의 US3/UH1 실시간 데이터를 구독합니다.
+    function subscribeWebSocket() {
+      const token = els.token.value.trim();
+      if (!token) return;
+      if (!("WebSocket" in window)) {
+        state.realtimeOn = false;
+        document.getElementById("toggleRealtimeBtn").textContent = "실시간 시작";
+        setMode("WebSocket 미지원");
+        addEvent("오류", "이 브라우저는 WebSocket을 지원하지 않습니다.");
+        return;
+      }
+      if (state.ws && (state.ws.readyState === WebSocket.OPEN || state.ws.readyState === WebSocket.CONNECTING)) return;
+
+      try {
+        const socket = new WebSocket(apiUrl("/websocket", true));
+        state.ws = socket;
+        socket.addEventListener("open", () => {
+          if (state.ws !== socket || !state.realtimeOn) return;
+          state.wsReconnectAttempts = 0;
+          sendWsSubscription(true);
+          setMode("WebSocket 구독");
+          addEvent("WS", `${isOverseasMode() ? "GSC/GSH" : "US3/UH1"} 구독 요청`);
+        });
+        socket.addEventListener("message", event => {
+          if (state.ws !== socket) return;
+          let parsed = event.data;
+          try {
+            parsed = JSON.parse(event.data);
+          } catch (error) {
+            parsed = { raw: event.data };
+          }
+          updateWsJson(parsed);
+          applyRealtimeMessage(parsed);
+          addEvent("WS", `${parsed?.header?.tr_cd || "WS"} 데이터 수신`);
+        });
+        socket.addEventListener("close", () => {
+          if (state.ws !== socket) return;
+          state.ws = null;
+          addEvent("WS", "연결 종료");
+          if (state.realtimeOn && !state.wsClosing) scheduleWebSocketReconnect();
+        });
+        socket.addEventListener("error", () => addEvent("WS", "연결 오류"));
+      } catch (error) {
+        addEvent("WS", `연결 실패: ${error.message}`);
+        if (state.realtimeOn && !state.wsClosing) scheduleWebSocketReconnect();
+      }
+    }
+
+    function scheduleWebSocketReconnect() {
+      if (state.wsReconnectTimer || !state.realtimeOn || !hasAccessToken()) return;
+      const waitMs = Math.min(15000, 1000 * (2 ** state.wsReconnectAttempts));
+      state.wsReconnectAttempts += 1;
+      setMode(`WebSocket 재연결 대기 ${Math.ceil(waitMs / 1000)}초`);
+      state.wsReconnectTimer = window.setTimeout(() => {
+        state.wsReconnectTimer = null;
+        subscribeWebSocket();
+      }, waitMs);
+    }
+
+    // WebSocket 구독/해제 요청입니다.
+    // 해지할 때도 등록에 사용한 tr_key와 동일한 값을 보내야 정상 해지됩니다.
+    function sendWsSubscription(subscribe, code = state.selected.code, exchange = state.selected.exchange) {
+      if (!state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+      const overseas = isOverseasMode();
+      const realtimeTrs = overseas ? ["GSC", "GSH"] : ["US3", "UH1"];
+      const rawKey = overseas ? `${exchange || "82"}${code}` : `U${code}   `;
+      realtimeTrs.forEach(trCd => {
+        state.ws.send(JSON.stringify({
+          header: {
+            token: els.token.value.trim(),
+            tr_type: subscribe ? "3" : "4"
+          },
+          body: {
+            tr_cd: trCd,
+            tr_key: overseas ? rawKey.padEnd(18, " ") : rawKey
+          }
+        }));
+      });
+      if (subscribe) {
+        state.subscribedCode = code;
+      } else if (state.subscribedCode === code) {
+        state.subscribedCode = "";
+      }
+    }
+
+    function addEvent(type, text) {
+      const row = document.createElement("div");
+      row.className = "log-row";
+      const time = document.createElement("span");
+      const eventType = document.createElement("strong");
+      const message = document.createElement("span");
+      time.textContent = nowTime();
+      eventType.textContent = type;
+      message.textContent = text;
+      row.append(time, eventType, message);
+      els.eventLog.prepend(row);
+      while (els.eventLog.children.length > 28) {
+        els.eventLog.lastChild.remove();
+      }
+    }
+
+    function togglePanel(panelKey) {
+      const panel = document.querySelector(`[data-panel="${panelKey}"]`);
+      if (!panel) return;
+      const expanded = panel.classList.toggle("expanded");
+      const btn = document.querySelector(`[data-expand="${panelKey}"]`);
+      if (btn) {
+        btn.textContent = expanded ? "×" : "□";
+        btn.setAttribute("aria-expanded", String(expanded));
+        btn.title = expanded ? "전체화면 닫기" : "전체화면";
+      }
+      window.setTimeout(drawChart, 40);
+    }
+
+    const GRID_SIZE_DEFAULTS = {
+      left: 430,
+      right: 400,
+      summary: 76,
+      bottom: 460
+    };
+
+    const GRID_SIZE_PROPERTIES = {
+      left: "--left-pane-width",
+      right: "--right-pane-width",
+      summary: "--summary-pane-height",
+      bottom: "--bottom-pane-height"
+    };
+
+    function gridSize(workspace, key) {
+      const value = getComputedStyle(workspace).getPropertyValue(GRID_SIZE_PROPERTIES[key]);
+      const number = Number.parseFloat(value);
+      return Number.isFinite(number) ? number : GRID_SIZE_DEFAULTS[key];
+    }
+
+    function gridSizeBounds(workspace, key) {
+      const rect = workspace.getBoundingClientRect();
+      const middleMinHeight = window.innerHeight <= 900 ? 340 : 300;
+      const left = gridSize(workspace, "left");
+      const right = gridSize(workspace, "right");
+      const summary = gridSize(workspace, "summary");
+      const bottom = gridSize(workspace, "bottom");
+      if (key === "left") return { min: 300, max: Math.max(300, rect.width - 32 - right - 460) };
+      if (key === "right") return { min: 300, max: Math.max(300, rect.width - 32 - left - 460) };
+      if (key === "summary") return { min: 56, max: Math.max(56, rect.height - 32 - bottom - middleMinHeight) };
+      return { min: 320, max: Math.max(320, rect.height - 32 - summary - middleMinHeight) };
+    }
+
+    function setGridSize(workspace, key, value) {
+      const bounds = gridSizeBounds(workspace, key);
+      const next = Math.round(Math.min(bounds.max, Math.max(bounds.min, value)));
+      workspace.style.setProperty(GRID_SIZE_PROPERTIES[key], `${next}px`);
+      const handle = workspace.querySelector(`[data-grid-resizer="${key}"]`);
+      if (handle) {
+        handle.setAttribute("aria-valuemin", String(Math.round(bounds.min)));
+        handle.setAttribute("aria-valuemax", String(Math.round(bounds.max)));
+        handle.setAttribute("aria-valuenow", String(next));
+      }
+      window.requestAnimationFrame(drawChart);
+    }
+
+    function refreshGridResizerAria(workspace) {
+      Object.keys(GRID_SIZE_DEFAULTS).forEach(key => {
+        const bounds = gridSizeBounds(workspace, key);
+        const handle = workspace.querySelector(`[data-grid-resizer="${key}"]`);
+        if (!handle) return;
+        handle.setAttribute("aria-valuemin", String(Math.round(bounds.min)));
+        handle.setAttribute("aria-valuemax", String(Math.round(bounds.max)));
+        handle.setAttribute("aria-valuenow", String(Math.round(gridSize(workspace, key))));
+      });
+    }
+
+    function initializeGridResizers() {
+      const workspace = document.querySelector(".workspace");
+      if (!workspace) return;
+
+      workspace.querySelectorAll("[data-grid-resizer]").forEach(handle => {
+        const key = handle.dataset.gridResizer;
+        const horizontalSize = key === "left" || key === "right";
+
+        handle.addEventListener("pointerdown", event => {
+          if (window.innerWidth <= 1320 || event.button !== 0) return;
+          event.preventDefault();
+          const startPointer = horizontalSize ? event.clientX : event.clientY;
+          const startSize = gridSize(workspace, key);
+          handle.setPointerCapture(event.pointerId);
+          handle.classList.add("dragging");
+          document.body.classList.add("grid-resizing", horizontalSize ? "grid-resizing-column" : "grid-resizing-row");
+
+          const move = moveEvent => {
+            const currentPointer = horizontalSize ? moveEvent.clientX : moveEvent.clientY;
+            const pointerDelta = currentPointer - startPointer;
+            const sizeDelta = key === "right" || key === "bottom" ? -pointerDelta : pointerDelta;
+            setGridSize(workspace, key, startSize + sizeDelta);
+          };
+          const finish = () => {
+            handle.removeEventListener("pointermove", move);
+            handle.removeEventListener("pointerup", finish);
+            handle.removeEventListener("pointercancel", finish);
+            handle.classList.remove("dragging");
+            document.body.classList.remove("grid-resizing", "grid-resizing-column", "grid-resizing-row");
+            window.requestAnimationFrame(drawChart);
+          };
+
+          handle.addEventListener("pointermove", move);
+          handle.addEventListener("pointerup", finish);
+          handle.addEventListener("pointercancel", finish);
+        });
+
+        handle.addEventListener("dblclick", () => {
+          workspace.style.removeProperty(GRID_SIZE_PROPERTIES[key]);
+          refreshGridResizerAria(workspace);
+          window.requestAnimationFrame(drawChart);
+        });
+        handle.addEventListener("keydown", event => {
+          const negative = event.key === "ArrowLeft" || event.key === "ArrowUp";
+          const positive = event.key === "ArrowRight" || event.key === "ArrowDown";
+          if (!negative && !positive) return;
+          event.preventDefault();
+          const direction = positive ? 1 : -1;
+          const boundaryDirection = key === "right" || key === "bottom" ? -direction : direction;
+          setGridSize(workspace, key, gridSize(workspace, key) + boundaryDirection * (event.shiftKey ? 2 : 10));
+        });
+      });
+
+      refreshGridResizerAria(workspace);
+      window.addEventListener("resize", () => refreshGridResizerAria(workspace));
+    }
+
+    function syncMarketPriceControl(typeSelect, priceInput, fallbackPrice = state.selected.price) {
+      const marketOrder = ["03", "M3", "M4"].includes(typeSelect.value);
+      priceInput.disabled = marketOrder;
+      if (marketOrder) priceInput.value = "0";
+      else if (Number(priceInput.value) <= 0) priceInput.value = String(fallbackPrice || "");
+    }
+
+    function showOrderInputError(error) {
+      const message = error?.message || String(error);
+      setOrderStatus("error", "입력 확인");
+      addEvent("주문", message);
+      window.alert(message);
+    }
+
+    document.addEventListener("click", event => {
+      const stockRow = event.target.closest("tr[data-code]");
+      if (stockRow) {
+        selectStock(stockRow.dataset.code);
+        return;
+      }
+
+      const expandButton = event.target.closest("[data-expand]");
+      if (expandButton) {
+        togglePanel(expandButton.dataset.expand);
+        return;
+      }
+
+      const orderRow = event.target.closest("tr[data-order-no]");
+      if (orderRow) {
+        selectOrder(orderRow.dataset.orderNo);
+        return;
+      }
+
+      const historyRow = event.target.closest("[data-rest-entry-id]");
+      if (historyRow) {
+        selectRestEntry(historyRow.dataset.restEntryId);
+        return;
+      }
+
+    });
+
+    els.rankingBody.addEventListener("keydown", event => {
+      const stockRow = event.target.closest("tr[data-code]");
+      if (!stockRow || (event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      selectStock(stockRow.dataset.code);
+    });
+
+    els.executionBody.addEventListener("keydown", event => {
+      const orderRow = event.target.closest("tr[data-order-no]");
+      if (!orderRow || (event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      selectOrder(orderRow.dataset.orderNo);
+    });
+
+    document.querySelectorAll("[data-workspace-view]").forEach(button => {
+      button.addEventListener("click", () => setWorkspaceView(button.dataset.workspaceView));
+    });
+
+    document.querySelectorAll("[data-tab]").forEach(button => {
+      button.addEventListener("click", () => {
+        button.closest("[role=tablist]").querySelectorAll("[data-tab]").forEach(item => {
+          item.classList.remove("active");
+          item.setAttribute("aria-selected", "false");
+        });
+        els.responseWorkspace.querySelectorAll(".tab-pane").forEach(item => item.classList.remove("active"));
+        button.classList.add("active");
+        button.setAttribute("aria-selected", "true");
+        document.getElementById(button.dataset.tab).classList.add("active");
+      });
+    });
+
+    document.querySelectorAll("[data-order-tab]").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll("[data-order-tab]").forEach(item => {
+          item.classList.remove("active");
+          item.setAttribute("aria-selected", "false");
+        });
+        document.querySelectorAll(".order-tab-pane").forEach(item => item.classList.remove("active"));
+        button.classList.add("active");
+        button.setAttribute("aria-selected", "true");
+        document.getElementById(button.dataset.orderTab).classList.add("active");
+      });
+    });
+
+    document.querySelectorAll("[data-market-mode]").forEach(button => {
+      button.addEventListener("click", () => switchMarketMode(button.dataset.marketMode));
+    });
+
+    document.getElementById("loadRankingBtn").addEventListener("click", () => refreshConnectionData());
+    document.getElementById("loadChartBtn").addEventListener("click", loadChart);
+    document.getElementById("toggleRealtimeBtn").addEventListener("click", toggleRealtime);
+    els.loadOrdersBtn.addEventListener("click", loadOrders);
+    els.loadBalanceBtn.addEventListener("click", loadBalance);
+    document.querySelectorAll("[data-account-view]").forEach(button => {
+      button.addEventListener("click", () => {
+        const balance = button.dataset.accountView === "balance";
+        document.getElementById("ordersAccountView").hidden = balance;
+        document.getElementById("balanceAccountView").hidden = !balance;
+        document.querySelectorAll("[data-account-view]").forEach(item => {
+          const active = item === button;
+          item.classList.toggle("active", active);
+          item.setAttribute("aria-pressed", String(active));
+        });
+      });
+    });
+    document.querySelectorAll("[data-ma-period]").forEach(button => {
+      button.addEventListener("click", () => {
+        const period = Number(button.dataset.maPeriod);
+        if (state.movingAveragePeriods.has(period)) state.movingAveragePeriods.delete(period);
+        else state.movingAveragePeriods.add(period);
+        drawChart();
+      });
+    });
+    els.executionFilter.addEventListener("change", loadOrders);
+    els.followLatestRestBtn.addEventListener("click", followLatestRestEntry);
+    els.orderResultCloseBtn.addEventListener("click", () => closeOrderResult());
+    els.orderResultConfirmBtn.addEventListener("click", () => closeOrderResult());
+    els.orderResultResponseBtn.addEventListener("click", openOrderResultResponse);
+    els.orderResultLayer.addEventListener("click", event => {
+      if (event.target === els.orderResultLayer) closeOrderResult();
+    });
+    els.orderResultLayer.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeOrderResult();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = [...els.orderResultDialog.querySelectorAll("button:not([hidden]):not(:disabled)")];
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+    els.newOrderPriceType.addEventListener("change", () => syncMarketPriceControl(els.newOrderPriceType, els.newOrderPrice));
+    els.amendOrderPriceType.addEventListener("change", () => syncMarketPriceControl(els.amendOrderPriceType, els.amendOrderPrice));
+
+    els.newOrderForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      try {
+        const request = newOrderRequest();
+        const tr = isOverseasMode() ? "COSAT00301" : "CSPAT00601";
+        const block = request[TR_META[tr].requestKey];
+        const side = isOverseasMode() ? (block.OrdPtnCode === "02" ? "매수" : "매도") : (block.BnsTpCode === "2" ? "매수" : "매도");
+        const orderValue = isOverseasMode() ? block.OvrsOrdPrc : block.OrdPrc;
+        const price = ["03", "M3", "M4"].includes(block.OrdprcPtnCode) ? "시장가" : `${formatPrice(orderValue)}${isOverseasMode() ? "" : "원"}`;
+        const market = isOverseasMode() ? (block.OrdMktCode === "81" ? "NYSE" : "NASDAQ") : block.MbrNo;
+        await submitOrderAction(tr, request, `${block.IsuNo.slice(-16)} ${side} ${formatNumber(block.OrdQty)}주 / ${price} / ${market}`);
+      } catch (error) {
+        showOrderInputError(error);
+      }
+    });
+
+    els.amendOrderForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      try {
+        const request = amendOrderRequest();
+        const tr = isOverseasMode() ? "COSAT00311" : "CSPAT00701";
+        const block = request[TR_META[tr].requestKey];
+        const priceValue = isOverseasMode() ? block.OvrsOrdPrc : block.OrdPrc;
+        const price = `${formatPrice(priceValue)}${isOverseasMode() ? "" : "원"}`;
+        const summary = isOverseasMode()
+          ? `원주문 ${block.OrgOrdNo} / 가격 ${price}로 정정`
+          : `원주문 ${block.OrgOrdNo} / ${formatNumber(block.OrdQty)}주로 정정 / ${price}`;
+        await submitOrderAction(tr, request, summary);
+      } catch (error) {
+        showOrderInputError(error);
+      }
+    });
+
+    els.cancelOrderForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      try {
+        const request = cancelOrderRequest();
+        const tr = isOverseasMode() ? "COSAT00301" : "CSPAT00801";
+        const block = request[TR_META[tr].requestKey];
+        await submitOrderAction(tr, request, `원주문 ${block.OrgOrdNo} / ${formatNumber(block.OrdQty)}주 취소`);
+      } catch (error) {
+        showOrderInputError(error);
+      }
+    });
+
+    document.getElementById("demoModeBtn").addEventListener("click", async () => {
+      els.token.value = "";
+      els.token.readOnly = false;
+      await refreshConnectionData();
+    });
+    els.rankingSelect.addEventListener("change", () => {
+      updateTrLabels();
+      refreshConnectionData();
+    });
+
+    let tokenInputTimer = null;
+    els.token.addEventListener("input", () => {
+      const version = prepareConnectionRefresh();
+      showConnectionStatus(hasAccessToken()
+        ? "토큰 입력 확인 중 · 입력이 끝나면 자동으로 데이터를 조회합니다."
+        : "토큰이 삭제되었습니다. 데모로 전환합니다.");
+      tokenInputTimer = window.setTimeout(() => {
+        tokenInputTimer = null;
+        refreshConnectionData(version);
+      }, 500);
+    });
+
+    els.chartTrSelect.addEventListener("change", () => {
+      const isMinute = ["t8452", "g3203"].includes(els.chartTrSelect.value);
+      els.periodSelect.disabled = isMinute;
+      els.minuteSelect.disabled = !isMinute;
+      updateTrLabels();
+      loadChart();
+    });
+
+    els.periodSelect.addEventListener("change", loadChart);
+    els.minuteSelect.addEventListener("change", loadChart);
+    window.addEventListener("resize", drawChart);
+    window.addEventListener("beforeunload", () => {
+      state.realtimeOn = false;
+      state.wsClosing = true;
+      if (state.wsReconnectTimer) window.clearTimeout(state.wsReconnectTimer);
+      if (state.ws) state.ws.close();
+    });
+
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => window.requestAnimationFrame(drawChart));
+    initializeGridResizers();
+    syncMarketUi();
+    generateCandles();
+    generateOrderbook();
+    syncAuthControls();
+    renderAll();
+    loadBalance();
+    setWorkspaceView("order");
+    setRestPanel("t1441", requestBodyFor("t1441"), sampleRestPayload("t1441"), "demo");
+    updateWsJson(realtimeMessage());
+    addEvent("시작", "샘플 화면 준비 완료");
+    startRealtime();
+  </script>
+</body>
+</html>
