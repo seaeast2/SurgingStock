@@ -21,8 +21,10 @@ function useRankSwap<T extends HTMLElement>(frame: Snapshot) {
       before === frame ||
       before.cycle !== frame.cycle ||
       before.settings.mode !== frame.settings.mode ||
-      (list.closest('[data-motion="auto"]') && matchMedia('(prefers-reduced-motion: reduce)').matches)
-    ) return;
+      (list.closest('[data-motion="auto"]') &&
+        matchMedia('(prefers-reduced-motion: reduce)').matches)
+    )
+      return;
 
     const ranks = new Map(before.items.map((r) => [r.code, r.rank]));
     frame.items.forEach(({ code, rank }, i) => {
@@ -95,7 +97,9 @@ export function ListRankings({ s, moves, ...selection }: RankingProps) {
         <span>종목명</span>
         <span>5분 추이</span>
         <span>현재가</span>
-        <span>{prices && f.mode !== 'day' ? '당일' : period(f.period)}</span>
+        <span>
+          {prices && f.mode !== 'day' ? '당일' : f.mode === 'composite' ? '1분' : period(f.period)}
+        </span>
         <span>
           {
             {
@@ -105,6 +109,7 @@ export function ListRankings({ s, moves, ...selection }: RankingProps) {
               yesterday: '전일비',
               power: '강도 변화',
               multi: '조건',
+              composite: '종합 점수',
               volume: '거래량',
               value: '거래대금',
             }[f.mode]
@@ -115,7 +120,8 @@ export function ListRankings({ s, moves, ...selection }: RankingProps) {
       <div className="rows" ref={rows}>
         {s.items.map((r, i) => {
           const step = moves[r.code]?.step;
-          const aux = prices && f.mode !== 'day' ? r.changeRate : r.gain;
+          const aux =
+            prices && f.mode !== 'day' ? r.changeRate : f.mode === 'composite' ? r.one : r.gain;
           const spark = pathData(points(r.spark, 100, 28));
           return (
             <div
@@ -192,7 +198,7 @@ function scaleTicks(max: number) {
 export function GraphRankings({ s, moves, ...selection }: RankingProps) {
   const rows = useRankSwap<HTMLOListElement>(s);
   const { mode } = s.settings;
-  const max = mode === 'multi' ? 4 : s.items[0].score;
+  const max = mode === 'composite' ? 100 : mode === 'multi' ? 4 : s.items[0].score;
   const position = (value: number) => (100 * value) / max + '%';
 
   return (

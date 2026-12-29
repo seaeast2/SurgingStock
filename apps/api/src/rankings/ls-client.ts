@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
@@ -35,10 +36,13 @@ export function numberField(value: unknown) {
 export function symbol(value: unknown) {
   return String(value ?? '')
     .trim()
-    .replace(/^[UKNA](?=\d{6}$)/, '');
+    .replace(/^[UKNA](?=[0-9A-Z]{6}$)/, '');
 }
 
-// These are the only outbound REST operations available to the market data service.
+type Operation = TR | 't8452' | 't1866' | 't1859' | 't1860' | 't8436' | 't1102';
+type Cursor = { key: string; idx: number };
+
+// Restrict outgoing calls to the LS market-data and saved search operations below.
 export class LsClient {
   private token = '';
   private until = 0;
@@ -82,34 +86,94 @@ export class LsClient {
     return this.token;
   }
 
-  async rows(tr: TR): Promise<Fields[]> {
-    return (await this.request(tr)).rows;
+  async rows(tr: TR, pages = 1, onPartial?: () => void): Promise<Fields[]> {
+    let page = await this.request(tr);
+    const rows = [...page.rows];
+    for (let i = 1; tr !== 't8430' && i < pages && page.next; i++) {
+      await wait(2100);
+      try {
+        page = await this.request(tr, {}, page.next);
+        rows.push(...page.rows);
+      } catch {
+        onPartial?.();
+        break;
+      }
+    }
+    return rows;
+  }
+
+  async conditionIndex(user: string, name: string) {
+    let key = '';
+    const matches = new Set<string>();
+    for (let page = 0; page < 10; page++) {
+      const result = await this.request('t1866', {
+        user_id: user,
+        gb: '0',
+        group_name: '',
+        cont: key ? '1' : '0',
+        cont_key: key,
+      });
+      for (const row of result.rows) {
+        if (String(row.query_name).trim() === name && row.query_index)
+          matches.add(String(row.query_index).trim());
+      }
+      if (String(result.header?.cont) !== '1') {
+        if (matches.size === 1) return [...matches][0];
+        throw new Error('Missing or ambiguous saved condition');
+      }
+      key = String(result.header?.cont_key ?? '').trim();
+      if (!key) break;
+      await wait(1100);
+    }
+    throw new Error('Incomplete condition list');
+  }
+
+  async conditionRows(index: string) {
+    return (await this.request('t1859', { query_index: index })).rows;
+  }
+
+  async registration(index: string, alert = '') {
+    const { header } = await this.request('t1860', {
+      sSysUserFlag: 'U',
+      sFlag: alert ? 'D' : 'E',
+      sAlertNum: alert,
+      query_index: index,
+    });
+    const key = String(header?.sAlertNum ?? '').trim();
+    if (header?.sResultFlag !== 'S' || (!alert && !key))
+      throw new Error('Condition registration failed');
+    return key;
+  }
+
+  async instruments() {
+    return (await this.request('t8436', { gubun: '0' })).rows;
+  }
+
+  async tradingInfo(code: string) {
+    return (await this.request('t1102', { shcode: code, exchgubun: 'U' })).header;
   }
 
   async chart(code: string, date: string) {
-    return this.request('t8452', code, date);
+    return this.request('t8452', { shcode: code, sdate: date, edate: date });
   }
 
-  private async request(tr: TR | 't8452', code = '', date = '') {
+  private async request(tr: Operation, extra: Fields = {}, cursor?: Cursor) {
     const token = await this.bearer();
-    const master = tr === 't8430';
+    const master = tr === 't8430' || tr === 't8436';
     const common = {
       jc_num: 128 + 512 + 16384,
       jc_num2: 13,
       sprice: 0,
       eprice: 0,
       volume: 0,
-      idx: 0,
+      idx: cursor?.idx ?? 0,
       exchgubun: 'U',
     };
-    const inputs = {
+    const inputs: Partial<Record<Operation, Fields>> = {
       t8452: {
-        shcode: code,
         ncnt: 1,
         qrycnt: 500,
         nday: '1',
-        sdate: date,
-        edate: date,
         stime: '',
         etime: '',
         cts_date: '',
@@ -123,7 +187,15 @@ export class LsClient {
       t1466: { ...common, gubun: '0', type1: '0', type2: '0' },
       t1463: { ...common, gubun: '0', jnilgubun: '0' },
     };
-    const path = master ? '/stock/etc' : tr === 't8452' ? '/stock/chart' : '/stock/high-item';
+    const path = master
+      ? '/stock/etc'
+      : tr === 't8452'
+        ? '/stock/chart'
+        : tr === 't1102'
+          ? '/stock/market-data'
+          : tr === 't1866' || tr === 't1859' || tr === 't1860'
+            ? '/stock/item-search'
+            : '/stock/high-item';
     const res = await fetch(host + path, {
       method: 'POST',
       redirect: 'error',
@@ -132,19 +204,36 @@ export class LsClient {
         'Content-Type': 'application/json; charset=UTF-8',
         authorization: 'Bearer ' + token,
         tr_cd: tr,
-        tr_cont: 'N',
-        tr_cont_key: '',
+        tr_cont: cursor ? 'Y' : 'N',
+        tr_cont_key: cursor?.key ?? '',
       },
-      body: JSON.stringify({ [tr + 'InBlock']: inputs[tr] }),
+      body: JSON.stringify({ [tr + 'InBlock']: { ...inputs[tr], ...extra } }),
     });
     if (res.status === 401 || res.status === 403) this.invalidate();
     if (!res.ok) throw new Error(tr + ' HTTP ' + res.status);
     const data = (await res.json()) as Fields;
-    const rows = data[tr + (master ? 'OutBlock' : 'OutBlock1')];
+    const header = data[tr + 'OutBlock'] as Fields | undefined;
+    const single = tr === 't1860' || tr === 't1102';
+    const block = data[tr + (master ? 'OutBlock' : 'OutBlock1')];
+    // LS sometimes omits the whole list after midnight on a successful, empty query.
+    const empty =
+      !master &&
+      !single &&
+      block == null &&
+      data.rsp_cd === '00000' &&
+      (/자료가 없|데이터가 없/.test(String(data.rsp_msg)) ||
+        numberField(header?.result_count) === 0);
+    const rows = (single && header) || empty ? [] : block;
+    const idx = numberField(header?.idx);
+    const key = res.headers.get('tr_cont_key')?.trim();
+    const next =
+      res.headers.get('tr_cont') === 'Y' && key && idx && idx > (cursor?.idx ?? 0)
+        ? { key, idx }
+        : undefined;
     if (!Array.isArray(rows)) {
       if (/token|토큰/i.test(String(data.rsp_msg))) this.invalidate();
       throw new Error(tr + ' invalid result');
     }
-    return { rows: rows as Fields[], header: data[tr + 'OutBlock'] as Fields | undefined };
+    return { rows: rows as Fields[], header: master ? undefined : header, next };
   }
 }

@@ -37,6 +37,7 @@ export interface Frame {
   cycle: number;
   source: Feed;
   status: Status;
+  search?: Snapshot['search'];
   tracks: Track[];
 }
 export const kstDay = (time: number) => Math.floor((time + 32400) / 86400);
@@ -144,7 +145,7 @@ function measure(track: Track, now: number, f: Filters): Row | null {
 }
 
 // null means unavailable. A zero is a valid measurement below the filter.
-function score(r: Row, mode: Mode, f: Filters): N {
+function score(r: Row, mode: Exclude<Mode, 'composite'>, f: Filters): N {
   if (f.rising && r.gain === null) return null;
   if (f.rising && r.gain! <= 0) return 0;
   switch (mode) {
@@ -162,6 +163,25 @@ function score(r: Row, mode: Mode, f: Filters): N {
       if (r.unknown.includes(mode)) return null;
       return r.hits.includes(mode) ? (mode === 'price' ? r.gain : r[mode]) : 0;
   }
+}
+
+// Average the four midranks before converting to points so tied totals stay exact.
+function composite(rows: Row[]) {
+  const n = rows.length;
+  if (n < 2) {
+    if (n) rows[0].score = 50;
+    return;
+  }
+  for (const key of ['one', 'volume', 'value', 'power'] as const) {
+    const sorted = [...rows].sort((a, b) => a[key]! - b[key]!);
+    for (let start = 0; start < n;) {
+      let end = start + 1;
+      while (end < n && sorted[end][key] === sorted[start][key]) end++;
+      for (let i = start; i < end; i++) sorted[i].score += (start + end - 1) / 2;
+      start = end;
+    }
+  }
+  for (const r of rows) r.score = (100 * r.score) / (4 * (n - 1));
 }
 
 function chartFor(t: Track, now: number, f: Filters): Chart {
@@ -192,23 +212,54 @@ export function rank(
   settings: Filters,
   seq: number,
   focus?: string | number,
+  onScored?: (eligible: readonly Row[]) => void,
 ): Snapshot {
   const { time, source, status, cycle, asOf } = frame;
   const { mode, market } = settings;
   const tracks = frame.tracks.filter((t) => market === 'all' || t.market === market);
   const measured = tracks.map((t) => measure(t, time, settings)).filter((r) => r !== null);
   let pending = tracks.length - measured.length;
+  let belowMinimum = 0;
+  let compared: number | undefined;
   function select(m: Mode, take: number) {
     const found: Row[] = [];
     for (const r of measured) {
+      if ((m === 'surge' || m === 'composite') && settings.minTurnover > 0) {
+        if (r.won === null) {
+          pending++;
+          continue;
+        }
+        if (r.won < settings.minTurnover) {
+          belowMinimum++;
+          continue;
+        }
+      }
+      if (m === 'composite') {
+        if (
+          r.one === null ||
+          r.volume === null ||
+          r.value === null ||
+          r.power === null ||
+          (settings.rising && r.gain === null)
+        )
+          pending++;
+        else if (r.one > 0 && (!settings.rising || r.gain! > 0)) found.push({ ...r, score: 0 });
+        continue;
+      }
       const value = score(r, m, settings);
       if (value === null && m === mode && take === 10) pending++;
       if (value !== null && value > 0) found.push({ ...r, score: value });
     }
+    if (m === 'composite') {
+      compared = found.length;
+      composite(found);
+    }
+    if (take === 10) onScored?.(found);
     return found
       .sort(
         (a, b) =>
           b.score - a.score ||
+          (m === 'composite' ? b.one! - a.one! : 0) ||
           (m === 'multi' ? (b.gain ?? -Infinity) - (a.gain ?? -Infinity) : 0) ||
           (b.won ?? -1) - (a.won ?? -1) ||
           a.code.localeCompare(b.code),
@@ -239,13 +290,15 @@ export function rank(
     (typeof focus === 'number' ? items[focus] : items.find((r) => r.code === focus)) ?? items[0];
   const chartTrack = tracks.find((t) => t.code === focused?.code);
   const unit =
-    mode === 'power'
-      ? '%p'
-      : mode === 'multi'
-        ? '개'
-        : ['volume', 'value', 'yesterday'].includes(mode)
-          ? '배'
-          : '%';
+    mode === 'composite'
+      ? '점'
+      : mode === 'power'
+        ? '%p'
+        : mode === 'multi'
+          ? '개'
+          : ['volume', 'value', 'yesterday'].includes(mode)
+            ? '배'
+            : '%';
   return {
     seq,
     time,
@@ -259,6 +312,9 @@ export function rank(
     exchange: 'U',
     observed: tracks.length,
     pending,
+    belowMinimum,
+    compared,
+    search: frame.search,
     unit,
     items,
     leaders,

@@ -8,6 +8,7 @@ export const modes = [
   'value',
   'power',
   'multi',
+  'composite',
 ] as const;
 export type Mode = (typeof modes)[number];
 export const signals = ['price', 'volume', 'value', 'power'] as const;
@@ -34,6 +35,7 @@ export interface Filters {
   value: number;
   shares: number;
   won: number;
+  minTurnover: number;
   power: number;
   count: number;
   rising: boolean;
@@ -48,6 +50,7 @@ export const defaults: Filters = {
   value: 3,
   shares: 0,
   won: 0,
+  minTurnover: 0,
   power: 20,
   count: 2,
   rising: false,
@@ -58,7 +61,16 @@ export function parseFilters(input: Record<string, unknown>): Filters {
   if (modes.some((m) => m === input.mode)) f.mode = input.mode as Mode;
   if (input.market === 'KOSPI' || input.market === 'KOSDAQ') f.market = input.market;
   if (periods.includes(Number(input.period))) f.period = Number(input.period);
-  for (const k of ['gain', 'volume', 'value', 'shares', 'won', 'power', 'count'] as const) {
+  for (const k of [
+    'gain',
+    'volume',
+    'value',
+    'shares',
+    'won',
+    'minTurnover',
+    'power',
+    'count',
+  ] as const) {
     const n = Number(input[k]);
     if (!Number.isFinite(n) || n < 0 || n > 1e15 || input[k] === '') continue;
     if (k === 'count' && (!Number.isInteger(n) || n < 2 || n > 4)) continue;
@@ -116,7 +128,10 @@ export interface Snapshot {
   exchange: 'U';
   observed: number;
   pending: number;
-  unit: '%' | '배' | '%p' | '개';
+  belowMinimum: number;
+  compared?: number;
+  search?: 'off' | 'connecting' | 'active' | 'fallback';
+  unit: '%' | '배' | '%p' | '개' | '점';
   items: Row[];
   leaders: Partial<Record<Signal, Row>>;
   chart: Chart | null;

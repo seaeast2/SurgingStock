@@ -102,7 +102,7 @@ function useOptions() {
           ...old,
           quality: qualities[(qualities.indexOf(old.quality) + 1) % qualities.length],
         }));
-      else if (/^[1-8]$/.test(k))
+      else if (/^[1-9]$/.test(k))
         set((old) => ({ ...old, auto: false, show: false, mode: modes[+k - 1] }));
     };
     window.addEventListener('keydown', onKey);
@@ -141,6 +141,7 @@ function Spotlight({
 }) {
   const f = s.settings;
   const value = score(top.score, f.mode);
+  const composite = f.mode === 'composite';
   return (
     <article
       className="focus"
@@ -184,10 +185,10 @@ function Spotlight({
       <Chart frame={s} top={top} options={o} burst={flash?.id} />
       <div className="stats">
         {signals.map((sig) => {
-          const n = sig === 'price' ? top.gain : top[sig];
+          const n = sig === 'price' ? (composite ? top.one : top.gain) : top[sig];
           return (
-            <div key={sig} className={top.hits.includes(sig) ? 'lit' : ''}>
-              <small>{sig === 'price' ? period(f.period) : short[sig]}</small>
+            <div key={sig} className={!composite && top.hits.includes(sig) ? 'lit' : ''}>
+              <small>{sig === 'price' ? period(composite ? 60 : f.period) : short[sig]}</small>
               <b>
                 {n == null
                   ? pendingLabel(s)
@@ -253,6 +254,11 @@ export default function Broadcast() {
   };
   const state = feed.offline ? '연결 지연' : s ? statusLabels[s.status] : '연결 중';
   const source = s?.source ?? o.source;
+  const emptyLabel = s?.pending
+    ? '비교할 체결 이력이 부족합니다'
+    : s?.belowMinimum && s.belowMinimum === s.observed
+      ? '최소 거래대금을 충족한 종목이 없습니다'
+      : '조건을 충족한 종목이 없습니다';
   const canShowDay =
     source === 'live' && !!s?.observed && !feed.offline && (f.mode !== 'day' || f.rising);
   useEffect(() => {
@@ -331,15 +337,20 @@ export default function Broadcast() {
             </h1>
             <span className="criteria">{basis(f.mode, f)}</span>
             <span className="coverage">
-              통합　·　관찰 {s?.observed ?? 0}종목
-              {s?.pending ? '　' + pendingLabel(s) + ' ' + s.pending : ''}
+              <span>
+                통합 · 관찰 {s?.observed ?? 0}종목
+                {s?.compared != null && ' · 비교 ' + s.compared}
+                {s?.search === 'fallback' && ' · 조건검색 지연'}
+              </span>
+              <span>
+                {s?.pending ? pendingLabel(s) + ' ' + s.pending : ''}
+                {s?.belowMinimum ? ' 하한 미달 ' + s.belowMinimum : ''}
+              </span>
             </span>
           </div>
           {!top && canShowDay ? (
             <div className="empty liveEmpty">
-              <strong>
-                {s.pending ? '비교할 체결 이력이 부족합니다' : '조건을 충족한 종목이 없습니다'}
-              </strong>
+              <strong>{emptyLabel}</strong>
               <span>
                 {f.rising ? '가격 상승 필터를 해제하고 ' : 'LS 순위 조회로 '}
                 오늘 상승률을 볼 수 있습니다.
@@ -349,9 +360,7 @@ export default function Broadcast() {
               </button>
             </div>
           ) : !s || !top ? (
-            <div className="empty">
-              {state || (s?.pending ? '비교 구간 수집 중' : '조건을 충족한 종목이 없습니다')}
-            </div>
+            <div className="empty">{state || emptyLabel}</div>
           ) : graph ? (
             <GraphRankings key={f.mode + s.cycle} s={s} moves={feed.moves} {...selection} />
           ) : (

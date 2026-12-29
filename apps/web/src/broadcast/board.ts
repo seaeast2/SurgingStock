@@ -11,6 +11,7 @@ export const labels = {
   value: '거래대금 급증',
   power: '체결강도 급등',
   multi: '동시 급등',
+  composite: '종합 급등',
 };
 export const short = { price: '가격', volume: '거래량', value: '거래대금', power: '체결강도' };
 export const colors = {
@@ -22,6 +23,7 @@ export const colors = {
   value: '#bd92ff',
   power: '#78caff',
   multi: '#ffcf67',
+  composite: '#65ecd6',
 };
 export const qualities = ['high', 'normal', 'low', 'flat'] as const;
 export interface Options extends Filters {
@@ -115,18 +117,21 @@ export function basis(m: Mode, f: Filters) {
     yesterday: '누적 거래량',
     power: '1분 변화',
     multi: '조건 충족',
+    composite: '4개 지표 평균',
   }[m];
 }
 export const signed = (n: NumberOrNull, unit = '%') =>
   n == null ? '—' : (n > 0 ? '+' : '') + n.toFixed(2) + unit;
 export const score = (n: number, mode: Mode) =>
-  mode === 'multi'
-    ? n + '/4'
-    : mode === 'power'
-      ? '+' + Number(n.toFixed(2)) + '%p'
-      : ['volume', 'value', 'yesterday'].includes(mode)
-        ? n.toFixed(2) + '배'
-        : signed(n);
+  mode === 'composite'
+    ? n.toFixed(1) + '점'
+    : mode === 'multi'
+      ? n + '/4'
+      : mode === 'power'
+        ? '+' + Number(n.toFixed(2)) + '%p'
+        : ['volume', 'value', 'yesterday'].includes(mode)
+          ? n.toFixed(2) + '배'
+          : signed(n);
 export function amount(n: NumberOrNull, unit: string) {
   if (n == null) return '—';
   return (
@@ -141,6 +146,8 @@ export function detail(r: Row, f: Filters, pending = '수집 중') {
   const pair = (a: NumberOrNull, b: NumberOrNull, u: string) =>
     amount(a, u) + ' / 평균 ' + amount(b, u);
   switch (f.mode) {
+    case 'composite':
+      return '1분 거래대금 ' + amount(r.won, '원');
     case 'multi':
       return r.hits.map((h) => short[h]).join(' · ');
     case 'volume':

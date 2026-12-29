@@ -7,7 +7,8 @@ const fields = [
   ['volume', '거래량 (배)', 0.1, 1, 10000],
   ['shares', '1분 최소 거래량 (주)', 1, 0, 1e12],
   ['value', '거래대금 (배)', 0.1, 1, 10000],
-  ['won', '1분 최소 거래대금 (원)', 1, 0, 1e15],
+  ['won', '거래대금 급증 하한 (원)', 1, 0, 1e15],
+  ['minTurnover', '급등 순위 최소 거래대금 (원)', 1, 0, 1e15],
   ['power', '체결강도 변화 (%p)', 1, 0, 10000],
   ['count', '동시 충족 개수', 1, 2, 4],
   ['padding', '화면 여백 (%)', 1, 1, 9],
@@ -133,6 +134,10 @@ export default function Settings({
             </label>
           ))}
         </div>
+        <small>
+          급등 순위 최소 거래대금은 지금 급등과 종합 급등의 최근 1분에 적용됩니다. 0원이면
+          해제됩니다.
+        </small>
         <div className="toggles">
           <label>
             <input
@@ -204,7 +209,7 @@ export default function Settings({
             );
           })}
         </div>
-        <small>1–8 순위 고정　 G 목록·그래프　 R 자동 순환　 Q 품질　 H 설정　 Esc 닫기</small>
+        <small>1–9 순위 고정　 G 목록·그래프　 R 자동 순환　 Q 품질　 H 설정　 Esc 닫기</small>
         <div className="actions">
           <button type="button" onClick={() => set(initial)}>
             기본값 복원
