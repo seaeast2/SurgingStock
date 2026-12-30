@@ -39,7 +39,7 @@ export interface Frame {
   cycle: number;
   source: Feed;
   status: Status;
-  search?: Snapshot['search'];
+  scanDelayed?: boolean;
   tracks: Track[];
 }
 export const kstDay = (time: number) => Math.floor((time + 32400) / 86400);
@@ -324,7 +324,7 @@ export function rank(
     pending,
     belowMinimum,
     compared,
-    search: frame.search,
+    scanDelayed: frame.scanDelayed,
     unit,
     items,
     leaders,

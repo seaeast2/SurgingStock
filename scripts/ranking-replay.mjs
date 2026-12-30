@@ -30,7 +30,7 @@ export function recorder(dir = 'tmp') {
       const key = JSON.stringify(pools);
       const sample = {
         ...timing, cycle, status: frame.status, asOf: frame.asOf, paper: frame.paper,
-        search: frame.search, rankDelay: frame.rankingDelayed, stats,
+        scanDelayed: frame.scanDelayed, rankDelay: frame.rankingDelayed, stats,
         limit: stats.limit, pages: stats.pages, grace: stats.grace, observed: [...codes],
         changes, pools: poolKey === key ? undefined : pools,
       };
@@ -88,10 +88,10 @@ export async function* readCapture(path) {
 
 // Reconstruct a hypothetical watchlist from the original pools. A stock outside the
 // actual subscription set has no recorded ticks. Never interpolate that interval.
-export function replayer({ limit, grace, depth, noSearch } = {}) {
+export function replayer({ limit, grace, depth, noScan } = {}) {
   const ledger = new Candidates();
   const master = new Map(), pools = new Map(), tracks = new Map();
-  const simulate = limit != null || grace != null || depth != null || noSearch;
+  const simulate = limit != null || grace != null || depth != null || noScan;
   let cycle, day, chosen = new Set(), lastLimit;
   const coverage = { selected: 0, missing: 0, retainedReturns: 0, withHistory: 0 };
   return {
@@ -116,11 +116,11 @@ export function replayer({ limit, grace, depth, noSearch } = {}) {
       if (row.pools) {
         pools.clear();
         for (const [source, time, items] of row.pools) {
-          if (noSearch && source === 'AFR') continue;
+          if (noScan && source === 't8407') continue;
           const rows = [];
           for (const [code, market, detectedAt] of items) {
             if (market) master.set(code, market);
-            if (source !== 'AFR' && depth && rows.length >= depth) continue;
+            if (source !== 't8407' && depth && rows.length >= depth) continue;
             rows.push({ shcode: code, detectedAt });
           }
           pools.set(source, { time, rows });
@@ -158,7 +158,7 @@ export function replayer({ limit, grace, depth, noSearch } = {}) {
       }
       return {
         time: now, cycle, source: 'live', status: row.status, asOf: row.asOf,
-        search: noSearch ? 'off' : row.search, paper: row.paper, tracks: [...tracks.values()],
+        scanDelayed: !noScan && row.scanDelayed, paper: row.paper, tracks: [...tracks.values()],
       };
     },
   };

@@ -1,6 +1,6 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { Candidates, boards, setting, type Pool, type Source } from './candidates.js';
-import { ConditionSearch } from './condition-search.js';
+import { MarketScan } from './market-scan.js';
 import { append, kstDay, type Frame, type Track, type Tick } from './engine.js';
 import {
   credentials,
@@ -59,12 +59,13 @@ export class LiveService implements OnModuleDestroy {
   private tradeRejections = 0;
   private readonly pages = setting(process.env.LS_RANK_PAGES, 1, 1, 3);
   private readonly grace = setting(process.env.LS_EXIT_GRACE_SECONDS, 15, 0, 120);
-  private readonly search = new ConditionSearch(
+  private readonly scan = new MarketScan(
     (rows) => {
-      this.pools.set('AFR', { time: second(), rows });
+      if (rows.length) this.pools.set('t8407', { time: second(), rows });
+      else this.pools.delete('t8407');
       this.reconcile();
     },
-    (message) => this.log.warn(message),
+    (tr, error) => this.log.warn(tr + ' 시장 탐색 지연 ' + reason(error)),
   );
   private readonly tracks = new Map<string, Track & { quote?: Tick }>();
   private readonly sent = new Set<string>();
@@ -122,26 +123,26 @@ export class LiveService implements OnModuleDestroy {
 
   // Used by the local comparison tool only. Keep account and stock identifiers off the wire.
   discoveryStats() {
-    let onlySearch = 0;
+    let onlyScan = 0;
     const leads: number[] = [];
     for (const hit of this.candidates.firstSeen.values()) {
-      if (hit.AFR == null) continue;
+      if (hit.t8407 == null) continue;
       const first = Math.min(...boards.map((tr) => hit[tr] ?? Infinity));
-      if (Number.isFinite(first)) leads.push(first - hit.AFR);
-      else onlySearch++;
+      if (Number.isFinite(first)) leads.push(first - hit.t8407);
+      else onlyScan++;
     }
     leads.sort((a, b) => a - b);
     const n = leads.length;
     return {
-      search: this.search.status,
-      onlySearch,
+      scanDelayed: this.scan.delayed,
+      onlyScan,
       matched: n,
       medianLeadSec: n ? (leads[Math.floor(n / 2)] + leads[Math.floor((n - 1) / 2)]) / 2 : null,
       subscriptions: this.sent.size,
       tradeReplies: this.tradeReplies,
       tradeRejections: this.tradeRejections,
       receiving: [...this.tracks.values()].filter((t) => t.ticks.length > 0).length,
-      condition: { ...this.search.counts },
+      scan: { ...this.scan.stats },
       limit: this.limit,
       pages: this.pages,
       grace: this.grace,
@@ -244,7 +245,7 @@ export class LiveService implements OnModuleDestroy {
       paper: this.paper,
       rankingDelayed,
       delayReason,
-      search: this.search.status,
+      scanDelayed: this.scan.delayed,
       time,
       tracks,
     };
@@ -252,6 +253,7 @@ export class LiveService implements OnModuleDestroy {
 
   private reset() {
     this.dropSocket();
+    this.scan.reset();
     this.master.clear();
     this.tracks.clear();
     this.retry.clear();
@@ -269,7 +271,6 @@ export class LiveService implements OnModuleDestroy {
     clearInterval(this.timer);
     this.timer = undefined;
     this.reset();
-    return this.search.stop();
   }
 
   private async pump() {
@@ -298,8 +299,13 @@ export class LiveService implements OnModuleDestroy {
         if (!this.busy.has(tr) && now >= (this.retry.get(tr) ?? 0)) void this.poll(tr, this.day);
       }
       // A scheduled pause must not count against either timeout at the next open.
-      if (this.pause(now)) this.lastPause = now;
-      // JIF, AFR and subscription acknowledgements can keep a dead trade stream alive.
+      if (this.pause(now)) {
+        this.lastPause = now;
+        if (this.scan.started) this.scan.reset();
+      } else if (this.master.size) {
+        void this.scan.tick(this.client, now);
+      }
+      // JIF and subscription acknowledgements can keep a dead trade stream alive.
       const stalled = this.sent.size > 0 &&
         now - Math.max(this.lastTrade, this.subscribedAt, this.lastPause) > 60;
       if (
@@ -313,10 +319,7 @@ export class LiveService implements OnModuleDestroy {
       }
       if (!this.ws && now >= this.retrySocket) this.connect(now);
       if ([...this.candidates.cooling.values()].some((until) => now >= until)) this.reconcile();
-      if (this.ws?.readyState === WebSocket.OPEN) {
-        this.sync();
-        if (this.master.size) void this.search.tick(this.client, (key) => this.send('AFR', key));
-      }
+      if (this.ws?.readyState === WebSocket.OPEN) this.sync();
     } catch (error) {
       if (authenticating) {
         if (!this.authFailed) this.log.warn('LS 인증 지연 ' + reason(error));
@@ -434,7 +437,6 @@ export class LiveService implements OnModuleDestroy {
     this.ws = undefined;
     this.sent.clear();
     if (!old) return;
-    void this.search.stop();
     if (this.timer) this.reconnects++;
     old.close();
     this.retrySocket = second() + 4;
@@ -492,7 +494,6 @@ export class LiveService implements OnModuleDestroy {
           this.retrySocket = second() + 30;
           return;
         }
-        if (hdr.tr_cd === 'AFR') this.search.fail();
         if (hdr.tr_cd === 'US3') {
           this.tradeRejections++;
           if (this.limit > 60) {
@@ -507,7 +508,6 @@ export class LiveService implements OnModuleDestroy {
         return;
       }
       if (hdr?.rsp_cd != null && /^0+$/.test(String(hdr.rsp_cd))) {
-        if (hdr.tr_cd === 'AFR') this.search.acknowledge(hdr.tr_key);
         if (hdr.tr_cd === 'US3') this.tradeReplies++;
       }
       this.lastMessage = second();
@@ -520,7 +520,6 @@ export class LiveService implements OnModuleDestroy {
         if (status === '58') this.announcedPause = 'closed';
         if (['21', '55', '56'].includes(status)) this.announcedPause = undefined;
       }
-      if (hdr?.tr_cd === 'AFR') this.search.event(hdr.tr_key, body);
       if (hdr?.tr_cd === 'US3') this.receive(body);
     };
   }

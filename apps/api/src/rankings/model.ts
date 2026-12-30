@@ -132,7 +132,7 @@ export interface Snapshot {
   pending: number;
   belowMinimum: number;
   compared?: number;
-  search?: 'off' | 'connecting' | 'active' | 'fallback';
+  scanDelayed?: boolean;
   unit: '%' | '배' | '%p' | '개' | '점';
   items: Row[];
   leaders: Partial<Record<Signal, Row>>;

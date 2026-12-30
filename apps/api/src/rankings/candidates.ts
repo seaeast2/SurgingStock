@@ -2,7 +2,7 @@ import { symbol, type Fields } from './ls-client.js';
 import type { Market } from './model.js';
 
 export const boards = ['t1441', 't1466', 't1463'] as const;
-export type Source = (typeof boards)[number] | 'AFR';
+export type Source = (typeof boards)[number] | 't8407';
 export type Pool = { time: number; rows: Fields[] };
 type Candidate = { row: Fields; time: number; order: number; sources: Set<Source> };
 
@@ -31,14 +31,14 @@ export class Candidates {
     grace: number,
   ) {
     const merged = new Map<string, Candidate>();
-    const sources: Source[] = [...boards, 'AFR'];
+    const sources: Source[] = [...boards, 't8407'];
     for (const source of sources) {
       const pool = pools.get(source);
       if (!pool) continue;
       for (const [i, row] of pool.rows.entries()) {
         const code = symbol(row.shcode);
         if (!/^[0-9A-Z]{6}$/.test(code) || !master.has(code)) continue;
-        const time = source === 'AFR' ? Number(row.detectedAt ?? pool.time) : pool.time;
+        const time = source === 't8407' ? Number(row.detectedAt ?? pool.time) : pool.time;
         const seen = this.firstSeen.get(code) ?? {};
         seen[source] ??= time;
         this.firstSeen.set(code, seen);
@@ -48,7 +48,7 @@ export class Candidates {
         else {
           entry.sources.add(source);
           entry.order = Math.min(entry.order, order);
-          if (source !== 'AFR' && time > entry.time) Object.assign(entry, { row, time });
+          if (source !== 't8407' && time > entry.time) Object.assign(entry, { row, time });
         }
         this.cooling.delete(code);
       }

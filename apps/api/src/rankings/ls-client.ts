@@ -39,7 +39,7 @@ export function symbol(value: unknown) {
     .replace(/^[UKNA](?=[0-9A-Z]{6}$)/, '');
 }
 
-type Operation = TR | 't8452' | 't1866' | 't1859' | 't1860' | 't8436' | 't1102';
+type Operation = TR | 't8452' | 't8407' | 't8436' | 't1102';
 type Cursor = { key: string; idx: number };
 
 // REST transactionPerSec in samples/ls-openapi-tr-guides.json. The API process
@@ -52,9 +52,7 @@ export const perSecond = {
   t1466: 1,
   t1463: 1,
   t8452: 1,
-  t1866: 1,
-  t1859: 1,
-  t1860: 1,
+  t8407: 5,
 } as const satisfies Record<Operation, number>;
 
 function retryDelay(value: string | null, minimum: number) {
@@ -87,7 +85,7 @@ class TrQueue {
 
 const queues = new Map<Operation, TrQueue>();
 
-// Restrict outgoing calls to the LS market-data and saved search operations below.
+// Restrict outgoing calls to the LS market-data operations below.
 export class LsClient {
   private token = '';
   private until = 0;
@@ -148,52 +146,10 @@ export class LsClient {
     return rows;
   }
 
-  async conditionIndex(user: string, name: string) {
-    const rows = await this.conditions(user);
-    const matches = new Set(rows.filter((row) => row.name === name).map((row) => row.index));
-    if (matches.size !== 1) throw new Error('Missing or ambiguous saved condition');
-    return [...matches][0];
-  }
-
-  async conditions(user: string) {
-    let key = '';
-    const rows: { group: string; name: string; index: string }[] = [];
-    for (let page = 0; page < 10; page++) {
-      const result = await this.request('t1866', {
-        user_id: user,
-        gb: '0',
-        group_name: '',
-        cont: key ? '1' : '0',
-        cont_key: key,
-      });
-      for (const row of result.rows) {
-        const name = String(row.query_name ?? '').trim();
-        const index = String(row.query_index ?? '').trim();
-        if (name && index) rows.push({ group: String(row.group_name ?? '').trim(), name, index });
-      }
-      if (String(result.header?.cont).trim() !== '1') return rows;
-      key = String(result.header?.cont_key ?? '').trim();
-      if (!key) break;
-      await wait(1100);
-    }
-    throw new Error('Incomplete condition list');
-  }
-
-  async conditionRows(index: string) {
-    return (await this.request('t1859', { query_index: index })).rows;
-  }
-
-  async registration(index: string, alert = '') {
-    const { header } = await this.request('t1860', {
-      sSysUserFlag: 'U',
-      sFlag: alert ? 'D' : 'E',
-      sAlertNum: alert,
-      query_index: index,
-    });
-    const key = String(header?.sAlertNum ?? '').trim();
-    if (header?.sResultFlag !== 'S' || (!alert && !key))
-      throw new Error('Condition registration failed');
-    return key;
+  async quotes(codes: readonly string[]) {
+    if (!codes.length || codes.length > 50 || codes.some(c => !/^[0-9A-Z]{6}$/.test(c)))
+      throw new Error('Invalid t8407 batch');
+    return (await this.request('t8407', { nrec: codes.length, shcode: codes.join('') })).rows;
   }
 
   async instruments() {
@@ -248,11 +204,9 @@ export class LsClient {
       ? '/stock/etc'
       : tr === 't8452'
         ? '/stock/chart'
-        : tr === 't1102'
+        : tr === 't1102' || tr === 't8407'
           ? '/stock/market-data'
-          : tr === 't1866' || tr === 't1859' || tr === 't1860'
-            ? '/stock/item-search'
-            : '/stock/high-item';
+          : '/stock/high-item';
     const res = await fetch(host + path, {
       method: 'POST',
       redirect: 'error',
@@ -280,7 +234,7 @@ export class LsClient {
       throw new Error(tr + ' LS ' + (/^[A-Z0-9-]{1,12}$/.test(code) ? code : 'error'));
     }
     const header = data[tr + 'OutBlock'] as Fields | undefined;
-    const single = tr === 't1860' || tr === 't1102';
+    const single = tr === 't1102';
     const block = data[tr + (master ? 'OutBlock' : 'OutBlock1')];
     // LS sometimes omits the whole list after midnight on a successful, empty query.
     const empty =
@@ -288,8 +242,7 @@ export class LsClient {
       !single &&
       block == null &&
       data.rsp_cd === '00000' &&
-      (/자료가 없|데이터가 없/.test(String(data.rsp_msg)) ||
-        numberField(header?.result_count) === 0);
+      /자료가 없|데이터가 없/.test(message);
     const rows = (single && header) || empty ? [] : block;
     const idx = numberField(header?.idx);
     const key = res.headers.get('tr_cont_key')?.trim();

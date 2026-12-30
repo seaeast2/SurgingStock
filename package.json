@@ -12,7 +12,6 @@
     "dev:web": "npm run dev -w @surging-stock/web",
     "build": "npm run build --workspaces",
     "start": "npm run start -w @surging-stock/api",
-    "conditions": "node scripts/list-conditions.mjs",
     "compare": "node scripts/compare-rankings.mjs",
     "rehearse": "node scripts/rehearsal.mjs",
     "typecheck": "npm run typecheck --workspaces"

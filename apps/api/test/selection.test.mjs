@@ -4,7 +4,7 @@ import { rank, append } from '../dist/rankings/engine.js';
 import { defaults, parseFilters } from '../dist/rankings/model.js';
 import { demoFrame } from '../dist/rankings/demo.js';
 import { Candidates } from '../dist/rankings/candidates.js';
-import { ConditionSearch, commonShare } from '../dist/rankings/condition-search.js';
+import { commonShare } from '../dist/rankings/market-scan.js';
 import { LiveService, turnover } from '../dist/rankings/live.service.js';
 import { LsClient, perSecond } from '../dist/rankings/ls-client.js';
 
@@ -117,31 +117,31 @@ test('candidate sources deduplicate, keep the first time, survive exits and expi
     [weak.code, 'KOSDAQ'],
   ]);
   const rows = [{ shcode: strong.code }];
-  const pools = new Map([['AFR', { time: 5, rows }]]);
+  const pools = new Map([['t8407', { time: 5, rows }]]);
   const choose = (t) => ledger.choose(pools, market, t, 2, 15);
   assert.equal(choose(5).size, 1);
   pools.set('t1441', { time: 10, rows: [...rows, { shcode: weak.code }] });
   assert.equal(choose(10).size, 2);
-  pools.delete('AFR');
+  pools.delete('t8407');
   assert.equal(choose(11).size, 2);
   pools.clear();
   assert.equal(choose(12).size, 2);
-  pools.set('AFR', { time: 14, rows });
+  pools.set('t8407', { time: 14, rows });
   assert.equal(choose(14).size, 2);
   assert.equal(choose(27).size, 1);
-  assert.deepEqual(ledger.firstSeen.get(strong.code), { AFR: 5, t1441: 10 });
+  assert.deepEqual(ledger.firstSeen.get(strong.code), { t8407: 5, t1441: 10 });
   ledger.clear();
   assert.equal(ledger.firstSeen.size, 0);
 });
 
-test('capacity leaves room for a fresh condition candidate, with one subscription per symbol', () => {
+test('capacity leaves room for a fresh scan candidate, with one subscription per symbol', () => {
   const feed = new LiveService();
   feed.limit = 10;
   const rows = Array.from({ length: 70 }, (_, i) => ({ shcode: String(100000 + i) }));
   for (const r of rows) feed.master.set(r.shcode, 'KOSPI');
   feed.pools.set('t1441', { rows, time: now });
   feed.reconcile();
-  feed.pools.set('AFR', { rows: [rows[60], rows[0]], time: now });
+  feed.pools.set('t8407', { rows: [rows[60], rows[0]], time: now });
   feed.reconcile();
   const calls = [];
   feed.send = (_, key) => calls.push(key);
@@ -155,9 +155,7 @@ test('capacity leaves room for a fresh condition candidate, with one subscriptio
   assert.equal(feed.tracks.size, 70);
 });
 
-test('saved search handles racing events, duplicate hits, rejection and reconnection cleanup', async () => {
-  const published = [];
-  const registrations = [];
+test('market scan only accepts common shares', () => {
   const base = {
     shcode: '100000',
     hname: 'A',
@@ -174,45 +172,7 @@ test('saved search handles racing events, duplicate hits, rejection and reconnec
     { shcode: '100005' },
   ])
     assert.equal(commonShare({ ...base, ...edit }), false);
-  const search = new ConditionSearch(
-    (rows) => published.push(rows.map((r) => r.shcode)),
-    () => {},
-  );
-  search.index = 'fixture';
-  search.status = 'connecting';
-  const client = {
-    instruments: async () => [base, { ...base, shcode: '200000' }, { ...base, shcode: '300000' }],
-    registration: async (_, key) => {
-      registrations.push(key);
-      return 'key';
-    },
-    conditionRows: async () => [base, { ...base, shcode: '300000' }],
-    tradingInfo: async (code) => ({ info2: code === '300000' ? '관리' : '', info3: '' }),
-  };
-  const event = (gsCode, gsJobFlag) => search.event('key', { gsCode, gsJobFlag });
-  await search.tick(client, () => {
-    event('100000', 'O');
-    event('200000', 'N');
-  });
-  assert.deepEqual(published.at(-1), ['200000']);
-  event('200000', 'O');
-  assert.deepEqual(published.at(-1), []);
-  event('A100000', 'R');
-  await search.tick(client, () => {});
-  await search.tick(client, () => {});
-  assert.deepEqual(published.at(-1), ['100000']);
-  await search.stop();
-  assert.deepEqual(registrations, [undefined, 'key']);
-  assert.deepEqual(published.at(-1), []);
-  await search.tick(
-    {
-      instruments: async () => {
-        throw Error('offline');
-      },
-    },
-    () => {},
-  );
-  assert.equal(search.status, 'fallback');
+  assert.equal(commonShare(base), true);
 });
 
 test('TR pacing is shared by clients and a failed call still consumes its slot', async (t) => {
@@ -223,7 +183,7 @@ test('TR pacing is shared by clients and a failed call still consumes its slot',
   });
   assert.deepEqual(perSecond, {
     t8430: 2, t8436: 2, t1102: 10, t1441: 1, t1466: 1, t1463: 1,
-    t8452: 1, t1866: 1, t1859: 1, t1860: 1,
+    t8452: 1, t8407: 5,
   });
   const times = [];
   t.mock.method(globalThis, 'fetch', async (_, options) => {
@@ -287,49 +247,18 @@ test('all nine modes remain selectable with identical source data', () => {
   }
 });
 
-test('saved search REST operations use the configured name and release only their own alert', async (t) => {
-  const client = new LsClient({ key: 'unused', secret: 'unused' });
-  client.bearer = async () => 'test';
-  const calls = [];
-  t.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.ok(url.endsWith('/stock/item-search'));
-    const tr = options.headers.tr_cd;
-    const params = JSON.parse(options.body)[tr + 'InBlock'];
-    calls.push(params);
-    if (tr === 't1866')
-      return Response.json({
-        t1866OutBlock: { cont: '0' },
-        t1866OutBlock1: [{ query_index: 'abc', query_name: 'Sample' }],
-      });
-    if (tr === 't1859') return Response.json({ t1859OutBlock1: [{ shcode: '000010' }] });
-    return Response.json({
-      t1860OutBlock: { sResultFlag: 'S', sAlertNum: params.sFlag === 'E' ? 'alert' : '' },
-    });
-  });
-  const idx = await client.conditionIndex('demo', 'Sample');
-  assert.equal(idx, 'abc');
-  const key = await client.registration(idx);
-  assert.equal((await client.conditionRows(idx))[0].shcode, '000010');
-  await client.registration(idx, key);
-  assert.equal(calls[1].sFlag, 'E');
-  assert.equal(calls[3].sFlag, 'D');
-  assert.equal(calls[3].sAlertNum, 'alert');
-  await assert.rejects(client.conditionIndex('demo', 'missing'));
-});
-
-test('condition outage keeps board subscriptions, including a stock also found by search', async () => {
+test('scan outage keeps board subscriptions, including overlapping stocks', async () => {
   const feed = new LiveService();
   feed.master.set(strong.code, 'KOSPI');
   const rows = [{ shcode: strong.code, price: 11000, diff: 10 }];
   feed.pools.set('t1441', { time: now, rows });
-  feed.pools.set('AFR', { time: now - 5, rows });
+  feed.pools.set('t8407', { time: now - 5, rows });
   feed.reconcile();
   assert.equal(feed.discoveryStats().medianLeadSec, 5);
-  feed.search.status = 'active';
-  feed.search.approved.set(strong.code, rows[0]);
-  feed.search.warn = () => {};
-  feed.search.fail();
-  assert.equal(feed.search.status, 'fallback');
+  feed.scan.warn = () => {};
+  await feed.scan.tick({ instruments: async () => { throw Error('offline'); } }, now);
+  assert.equal(feed.scan.delayed, true);
+  feed.scan.publish([]);
   assert.equal(feed.tracks.size, 1);
   assert.equal(feed.tracks.get(strong.code).quote.price, 11000);
   assert.equal(feed.failed.size, 0);

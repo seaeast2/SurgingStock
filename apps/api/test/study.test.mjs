@@ -5,35 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LsClient } from '../dist/rankings/ls-client.js';
 import { LiveService } from '../dist/rankings/live.service.js';
-import { ConditionSearch } from '../dist/rankings/condition-search.js';
 import { rank } from '../dist/rankings/engine.js';
 import { defaults } from '../dist/rankings/model.js';
 import { demoFrame } from '../dist/rankings/demo.js';
 import { captureLoad, recorder, readCapture, replayer } from '../../../scripts/ranking-replay.mjs';
 import { comparison, volumeValueCorrelation } from '../../../scripts/ranking-metrics.mjs';
-
-test('t1866 skips groups, keeps leading zeros across pages, rejects ambiguous names', async t => {
-  const client = new LsClient({ key: 'test', secret: 'test' });
-  client.bearer = async () => 'mock';
-  const pages = [];
-  t.mock.method(globalThis, 'fetch', async (_, options) => {
-    const { cont_key: key } = JSON.parse(options.body).t1866InBlock;
-    pages.push(key);
-    return Response.json({
-      rsp_cd: '00000',
-      t1866OutBlock: { cont: key ? '0' : '1', cont_key: 'next' },
-      t1866OutBlock1: [
-        { group_name: 'test' },
-        { query_index: key ? '002' : '001', query_name: ' Volume ', group_name: 'test' },
-      ],
-    });
-  });
-  const rows = await client.conditions('user');
-  assert.deepEqual(pages, ['', 'next']);
-  assert.deepEqual(rows.map(r => r.index), ['001', '002']);
-  client.conditions = async () => rows;
-  await assert.rejects(client.conditionIndex('user', 'Volume'), /ambiguous/);
-});
 
 test('additional page failures preserve first page and signal the specific failure', async t => {
   const client = new LsClient({ key: 'test', secret: 'test' });
@@ -53,55 +29,10 @@ test('additional page failures preserve first page and signal the specific failu
   assert.equal(failure.message, 't1441 HTTP 429');
 });
 
-function searchFixture() {
-  const search = new ConditionSearch(() => {}, () => {});
-  search.index = 'private';
-  search.status = 'connecting';
-  const stock = {
-    shcode: '100000', gubun: '1', bu12gubun: '01', spac_gubun: 'N', etfgubun: '0',
-  };
-  const client = {
-    instruments: async () => [stock],
-    registration: async () => 'alert',
-    conditionRows: async () => [stock],
-    tradingInfo: async () => ({ info2: '', info3: '' }),
-  };
-  return { search, client };
-}
-
-test('AFR requires acknowledgement and initial list, accepts matching events, releases once', async () => {
-  const { search, client } = searchFixture();
-  await search.tick(client, () => {});
-  assert.equal(search.status, 'connecting');
-  assert.equal(search.approved.size, 0);
-  assert.equal(search.acknowledge('wrong'), false);
-  assert.equal(search.acknowledge('alert'), true);
-  assert.equal(search.status, 'active');
-  await search.tick(client, () => {});
-  assert.equal(search.approved.size, 1);
-  for (const flag of ['O', 'R', 'N']) search.event('alert', { gsCode: 'A100000', gsJobFlag: flag });
-  await search.stop();
-  assert.deepEqual(search.counts, {
-    registrations: 1, releases: 1, acknowledgements: 1, initialRows: 1,
-    entries: 1, reentries: 1, exits: 1, failures: 0, releaseFailures: 0,
-  });
-});
-
-test('missing AFR acknowledgement times out and falls back to boards', async () => {
-  const { search, client } = searchFixture();
-  await search.tick(client, () => {});
-  search.confirmBy = 0;
-  await search.tick(client, () => {});
-  assert.equal(search.status, 'fallback');
-  assert.equal(search.counts.failures, 1);
-  assert.equal(search.approved.size, 0);
-  await search.stop();
-});
-
 const a = '100000', b = '200000', c = '300000';
 const pools = [
   ['t1441', 10, [[a, 'KOSPI'], [b, 'KOSDAQ']]],
-  ['AFR', 10, [[c, 'KOSPI', 5]]],
+  ['t8407', 10, [[c, 'KOSPI', 5]]],
 ];
 function sample(now, overrides = {}) {
   return {
@@ -122,7 +53,7 @@ test('replay uses only available ticks and resets on gaps or a new socket cycle'
   assert.equal(ticks(replay.frame(sample(12))).length, 1);
   assert.equal(ticks(replay.frame(sample(13))).length, 2);
   assert.equal(ticks(replay.frame(sample(14, { cycle: 2 }))).length, 1);
-  const limited = replayer({ noSearch: true, depth: 1 });
+  const limited = replayer({ noScan: true, depth: 1 });
   assert.deepEqual(limited.frame(sample(10, { pools })).tracks.map(t => t.code), [a]);
   assert.equal(limited.first(c), undefined);
 });
@@ -144,7 +75,7 @@ test('recording excludes private identifiers and keeps final per-second ticks', 
   const store = recorder(dir);
   const service = new LiveService();
   service.master.set(a, 'KOSPI');
-  service.pools.set('AFR', { time: 10, rows: [{ shcode: a, hname: 'private', query_index: 'private' }] });
+  service.pools.set('t8407', { time: 10, rows: [{ shcode: a, hname: 'private', token: 'private' }] });
   service.token = 'private';
   const track = { code: a, name: 'private', market: 'KOSPI', ticks: [] };
   for (const i of [0, 1]) {

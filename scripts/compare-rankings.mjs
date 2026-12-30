@@ -13,7 +13,7 @@ const { positionals, values } = parseArgs({
   options: {
     from: { type: 'string' }, until: { type: 'string' },
     limit: { type: 'string' }, grace: { type: 'string' }, depth: { type: 'string' },
-    'no-search': { type: 'boolean' }, weights: { type: 'string' }, ramp: { type: 'string' },
+    'no-scan': { type: 'boolean' }, weights: { type: 'string' }, ramp: { type: 'string' },
   },
 });
 const [source = 'demo', arg, ...amounts] = positionals;
@@ -35,7 +35,7 @@ const options = {
   limit: values.limit === undefined ? undefined : integer(values.limit, 1, 300),
   grace: values.grace === undefined ? undefined : integer(values.grace, 0, 120),
   depth: values.depth === undefined ? undefined : integer(values.depth, 1),
-  noSearch: values['no-search'],
+  noScan: values['no-scan'],
 };
 if (!replay && Object.values(options).some(v => v !== undefined))
   throw Error('Candidate selection overrides are replay-only');
@@ -135,6 +135,5 @@ console.log(JSON.stringify({
   peakDelayMs: live ? peakDelay : null, peakMemoryBytes: replay ? undefined : peakMemory,
   cpuMs: (usage.user + usage.system) / 1000,
   ...(replay ? { recordedDiscovery: discovery } : { discovery }),
-  conditionAfterStop: service?.discoveryStats().condition,
   comparisons: reports.flatMap(({ first, runs }) => runs.map(run => run.report(first))),
 }, null, 2));

@@ -354,7 +354,7 @@ export default function Broadcast() {
               <span>
                 통합 · 관찰 {s?.observed ?? 0}종목
                 {s?.compared != null && ' · 비교 ' + s.compared}
-                {s?.search === 'fallback' && ' · 조건검색 지연'}
+                {s?.scanDelayed && ' · 시장 탐색 지연'}
               </span>
               <span>
                 {s?.pending ? pendingLabel(s) + ' ' + s.pending : ''}
