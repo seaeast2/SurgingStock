@@ -713,6 +713,12 @@ aside {
   text-overflow: ellipsis;
   font-weight: 620;
 }
+.events .minutePreview {
+  flex: 0 1 auto;
+  min-width: min(34em, 48%);
+  max-width: 68%;
+  color: #ffda91;
+}
 .events time {
   color: var(--dim);
   margin-right: 0.9em;

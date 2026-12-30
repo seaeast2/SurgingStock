@@ -1,5 +1,7 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { Candidates, boards, setting, type Pool, type Source } from './candidates.js';
+import { ChartQueue } from './chart-queue.js';
+import { sessionStart } from './minutes.js';
 import { MarketScan } from './market-scan.js';
 import { append, kstDay, type Frame, type Track, type Tick } from './engine.js';
 import {
@@ -89,12 +91,34 @@ export class LiveService implements OnModuleDestroy {
   private socketFailed = false;
   private authFailed = false;
   private subscribedAt = 0;
-  private chartBusy = false;
+  readonly minuteMode = process.env.LS_MINUTE_MODE === 'preview' ? 'preview' :
+    process.env.LS_MINUTE_MODE === 'shadow' ? 'shadow' : 'off';
+  private readonly scanFirst = process.env.LS_MINUTE_PRIORITY === 'scan';
+  private readonly charts = new ChartQueue();
+  private admissionId = 0;
+  private readonly studyEvents: unknown[][] = [];
+  private recording = false;
   private paper = process.env.LS_WS_MODE === 'paper';
   private timer?: NodeJS.Timeout;
   private pumping = false;
-  private chartRequest = 0;
-  private readonly chartDue = new Map<string, number>();
+  // Opt in only for a local study. Do not allocate an unbounded production event log.
+  startStudy() { this.recording = true; }
+
+  private event(type: string, track: Track, time: number) {
+    if (!this.recording) return;
+    this.studyEvents.push([type, track.code, track.admission?.id, time,
+      type === 'enter' ? this.firstDiscovery(track.code) : undefined]);
+  }
+
+  studyInputs(now: number) {
+    return {
+      events: this.studyEvents.splice(0),
+      samples: [...this.tracks.keys()].flatMap(code => {
+        const evidence = this.scan.evidence(code, now);
+        return evidence ? [[code, evidence.last, evidence.count, evidence.strength]] : [];
+      }),
+    };
+  }
 
   firstDiscovery(code: string) {
     const times = this.candidates.firstSeen.get(code);
@@ -143,6 +167,10 @@ export class LiveService implements OnModuleDestroy {
       tradeRejections: this.tradeRejections,
       receiving: [...this.tracks.values()].filter((t) => t.ticks.length > 0).length,
       scan: { ...this.scan.stats },
+      trUsage: this.client?.usage,
+      minuteMode: this.minuteMode,
+      priority: this.scanFirst ? 'scan' : 'fifo',
+      charts: { ...this.charts.stats, pending: this.charts.pending },
       limit: this.limit,
       pages: this.pages,
       grace: this.grace,
@@ -157,39 +185,43 @@ export class LiveService implements OnModuleDestroy {
 
   // Learn trading hours from one candidate even when rolling rankings are empty.
   async loadChart(codes: string[], now: number) {
-    if (!this.client || this.authFailed || this.chartBusy || this.chartRequest > Date.now()) return;
-    const candidates = codes.length || this.schedule ? codes : [...this.tracks.keys()];
-    const code = candidates.find((c) => this.tracks.has(c) && (this.chartDue.get(c) ?? 0) <= now);
-    if (!code) return;
-    const track = this.tracks.get(code)!;
-    this.chartBusy = true;
-    this.chartRequest = Date.now() + 1100;
-    this.chartDue.set(code, now + 90);
+    if (!this.client || this.authFailed) return;
+    const warm = this.minuteMode !== 'off' && !!this.schedule && !this.pause(now);
+    const job = this.charts.pick(this.tracks, codes, now, !this.schedule, warm,
+      warm && this.scanFirst ? this.scan : undefined);
+    if (!job) return;
+    const { track } = job;
+    const { code } = track;
+    this.event('request', track, now);
     const date = new Date(kstDay(now) * 86400000).toISOString().slice(0, 10).replaceAll('-', '');
+    let response;
     try {
-      const { rows: bars, header } = await this.client.chart(code, date);
-      if (track !== this.tracks.get(code)) return;
-      this.schedule ??= readSchedule(header, now);
-      const prices = new Map<number, number>();
-      for (const row of bars) {
-        const time = exchangeTime(String(row.time).slice(0, 6), now);
-        const close = numberField(row.close);
-        if (
-          String(row.date) === date &&
-          time &&
-          close &&
-          close > 0 &&
-          time < Math.floor(now / 60) * 60
-        )
-          prices.set(time, close);
-      }
-      if (prices.size) track.history = [...prices].sort(([a], [b]) => a - b);
+      response = await this.client.chart(code, date);
     } catch (error) {
-      this.chartRequest = Date.now() + 5000;
+      this.event('failure', track, second());
+      this.charts.finish(job, this.tracks.get(code), second(), undefined, error);
       this.log.warn('t8452 분봉 수신 지연 ' + reason(error));
-    } finally {
-      this.chartBusy = false;
+      return;
     }
+    const { rows: bars, header } = response;
+    const received = second();
+    if (!this.charts.finish(job, this.tracks.get(code), received, bars)) return;
+    this.event('response', track, received);
+    this.schedule ??= readSchedule(header, now);
+    const prices = new Map<number, number>();
+    for (const row of bars) {
+      const time = exchangeTime(String(row.time).slice(0, 6), now);
+      const close = numberField(row.close);
+      if (
+        String(row.date) === date &&
+        time &&
+        close &&
+        close > 0 &&
+        time < Math.floor(now / 60) * 60
+      )
+        prices.set(time, close);
+    }
+    if (prices.size) track.history = [...prices].sort(([a], [b]) => a - b);
   }
 
   frame(now: number, daily = false): Frame {
@@ -246,6 +278,7 @@ export class LiveService implements OnModuleDestroy {
       rankingDelayed,
       delayReason,
       scanDelayed: this.scan.delayed,
+      sessionStart: sessionStart(this.schedule, now),
       time,
       tracks,
     };
@@ -259,7 +292,7 @@ export class LiveService implements OnModuleDestroy {
     this.retry.clear();
     this.pools.clear();
     this.candidates.clear();
-    this.chartDue.clear();
+    this.charts.clear();
     this.failed.clear();
     this.lastRest = this.lastTrade = this.lastPause = this.retrySocket = this.opened = 0;
     this.schedule = this.announcedPause = undefined;
@@ -320,6 +353,7 @@ export class LiveService implements OnModuleDestroy {
       if (!this.ws && now >= this.retrySocket) this.connect(now);
       if ([...this.candidates.cooling.values()].some((until) => now >= until)) this.reconcile();
       if (this.ws?.readyState === WebSocket.OPEN) this.sync();
+      if (this.minuteMode !== 'off') void this.loadChart([], now);
     } catch (error) {
       if (authenticating) {
         if (!this.authFailed) this.log.warn('LS 인증 지연 ' + reason(error));
@@ -378,8 +412,9 @@ export class LiveService implements OnModuleDestroy {
     );
     for (const code of this.tracks.keys())
       if (!chosen.has(code)) {
+        this.event('exit', this.tracks.get(code)!, second());
         this.tracks.delete(code);
-        this.chartDue.delete(code);
+        this.charts.remove(code);
       }
     for (const [code, { row, time }] of chosen) {
       let track = this.tracks.get(code);
@@ -389,7 +424,10 @@ export class LiveService implements OnModuleDestroy {
           name: String(row.hname ?? code).trim(),
           market: this.master.get(code)!,
           ticks: [],
+          admission: { id: ++this.admissionId, at: second() },
         };
+        this.charts.restore(track, second());
+        this.event('enter', track, second());
         this.tracks.set(code, track);
       }
       const price = numberField(row.price);
@@ -428,6 +466,9 @@ export class LiveService implements OnModuleDestroy {
       this.send('US3', 'U' + code + '   ');
       if (!this.sent.size) this.subscribedAt = second();
       this.sent.add(code);
+      const track = this.tracks.get(code)!;
+      if (track.admission) track.admission.subscribed = second();
+      this.event('subscribe', track, second());
       if (++batch >= 4) break;
     }
   }
@@ -443,6 +484,7 @@ export class LiveService implements OnModuleDestroy {
     // Do not interpolate returns across the disconnected interval.
     for (const t of this.tracks.values()) {
       if (t.ticks.length) t.day?.push([t.ticks.at(-1)!.time + 1, null]);
+      if (t.ticks.length) t.interruptedAt = second();
       t.ticks.length = 0;
     }
     this.lastTrade = 0;
@@ -531,6 +573,10 @@ export class LiveService implements OnModuleDestroy {
     const now = second();
     const time = exchangeTime(row.chetime, now);
     if (!t || !price || price < 0 || volume === null || time === null || time > now + 3) return;
+    if (t.admission && t.admission.firstTrade == null) {
+      t.admission.firstTrade = now;
+      this.event('trade', t, now);
+    }
     append(t, {
       time,
       price,

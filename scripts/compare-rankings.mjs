@@ -5,6 +5,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { demoFrame } from '../apps/api/dist/rankings/demo.js';
 import { LiveService } from '../apps/api/dist/rankings/live.service.js';
+import { minuteStudy } from './minute-study.mjs';
 import { comparison } from './ranking-metrics.mjs';
 import { recorder, replayer, readCapture, captureLoad } from './ranking-replay.mjs';
 
@@ -48,6 +49,7 @@ if (ramp && (!recording || ramp.some((n, i) => n > Number(process.env.LS_MAX_TRA
 
 Logger.overrideLogger({ log: console.error, warn: console.error, error: console.error });
 const service = live ? new LiveService() : undefined;
+if (recording) service.startStudy();
 const player = replay ? replayer(options) : undefined;
 const capture = recording ? recorder() : undefined;
 if (capture) console.error('Local capture:', capture.path);
@@ -55,6 +57,7 @@ const reports = ['all', 'KOSPI', 'KOSDAQ'].map(market => ({
   market, first: new Map(),
   runs: ['surge', 'composite'].flatMap(mode => floors.map(n => comparison(mode, n, market, weights))),
 }));
+const warmup = live || replay ? minuteStudy() : undefined;
 const start = Date.now(), cpu = process.cpuUsage();
 const statuses = {};
 const load = captureLoad();
@@ -66,6 +69,7 @@ function sample(frame, t, now, firstDiscovery) {
   samples++;
   statuses[frame.status] = (statuses[frame.status] ?? 0) + 1;
   peakObserved = Math.max(peakObserved, frame.tracks.length);
+  if (t >= from) warmup?.sample(frame, now, frame.status === 'ready' && !frame.rankingDelayed);
   if (frame.status !== 'ready' || frame.rankingDelayed) return;
   if (t < from) return;
   evaluatedStart ??= now;
@@ -135,5 +139,6 @@ console.log(JSON.stringify({
   peakDelayMs: live ? peakDelay : null, peakMemoryBytes: replay ? undefined : peakMemory,
   cpuMs: (usage.user + usage.system) / 1000,
   ...(replay ? { recordedDiscovery: discovery } : { discovery }),
+  warmup: warmup?.report(),
   comparisons: reports.flatMap(({ first, runs }) => runs.map(run => run.report(first))),
 }, null, 2));

@@ -87,6 +87,7 @@ const queues = new Map<Operation, TrQueue>();
 
 // Restrict outgoing calls to the LS market-data operations below.
 export class LsClient {
+  readonly usage: Partial<Record<Operation, { requests: number; limited: number }>> = {};
   private token = '';
   private until = 0;
   private flight?: Promise<string>;
@@ -172,6 +173,7 @@ export class LsClient {
   }
 
   private async send(tr: Operation, token: string, queue: TrQueue, extra: Fields, cursor?: Cursor) {
+    const usage = this.usage[tr] ??= { requests: 0, limited: 0 };
     const master = tr === 't8430' || tr === 't8436';
     const common = {
       jc_num: 128 + 512 + 16384,
@@ -207,6 +209,7 @@ export class LsClient {
         : tr === 't1102' || tr === 't8407'
           ? '/stock/market-data'
           : '/stock/high-item';
+    usage.requests++;
     const res = await fetch(host + path, {
       method: 'POST',
       redirect: 'error',
@@ -221,15 +224,18 @@ export class LsClient {
       body: JSON.stringify({ [tr + 'InBlock']: { ...inputs[tr], ...extra } }),
     });
     if ((res.status === 401 || res.status === 403) && token === this.token) this.invalidate();
-    if (res.status === 429 || (!res.ok && res.headers.has('retry-after')))
+    if (res.status === 429 || (!res.ok && res.headers.has('retry-after'))) {
+      usage.limited++;
       queue.throttle(res.headers.get('retry-after'));
+    }
     if (!res.ok) throw new Error(tr + ' HTTP ' + res.status);
     const data = (await res.json()) as Fields;
     const message = String(data.rsp_msg ?? '');
     if (data.rsp_cd != null && !/^0+$/.test(String(data.rsp_cd).trim())) {
-      if (/초당|조회.*(제한|초과)|요청.*초과|rate limit/i.test(message))
+      if (/초당|조회.*(제한|초과)|요청.*초과|rate limit/i.test(message)) {
+        usage.limited++;
         queue.throttle(res.headers.get('retry-after'));
-      else if (/token|토큰/i.test(message) && token === this.token) this.invalidate();
+      } else if (/token|토큰/i.test(message) && token === this.token) this.invalidate();
       const code = String(data.rsp_cd).trim();
       throw new Error(tr + ' LS ' + (/^[A-Z0-9-]{1,12}$/.test(code) ? code : 'error'));
     }

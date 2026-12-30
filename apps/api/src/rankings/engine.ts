@@ -28,6 +28,9 @@ export interface Track {
   ticks: Tick[];
   day?: [number, N][];
   history?: [number, number][];
+  admission?: { id: number; at: number; subscribed?: number; firstTrade?: number };
+  minutes?: import('./minutes.js').Bar[];
+  interruptedAt?: number;
 }
 export interface Frame {
   paper?: boolean;
@@ -40,6 +43,7 @@ export interface Frame {
   source: Feed;
   status: Status;
   scanDelayed?: boolean;
+  sessionStart?: number;
   tracks: Track[];
 }
 export const kstDay = (time: number) => Math.floor((time + 32400) / 86400);
@@ -58,6 +62,7 @@ export function append(track: Track, tick: Tick) {
       (tick.volume !== null && last.volume !== null && tick.volume < last.volume) ||
       (tick.value !== null && last.value !== null && tick.value < last.value))
   ) {
+    track.interruptedAt = tick.time;
     ticks.length = 0;
     day.push([tick.time - 1, null]);
   }
@@ -68,7 +73,7 @@ export function append(track: Track, tick: Tick) {
   while (ticks.length > 1 && ticks[1].time <= tick.time - 900) ticks.shift();
 }
 
-function at(ticks: Tick[], time: number) {
+export function at(ticks: Tick[], time: number) {
   let lo = 0,
     hi = ticks.length;
   while (lo < hi) {
@@ -91,11 +96,11 @@ function delta(a: Tick | undefined, b: Tick | undefined, key: 'volume' | 'value'
   return diff === null || diff < 0 ? null : diff / span;
 }
 
-function measure(track: Track, now: number, f: Filters): Row | null {
-  const { ticks, code, name, market } = track;
+export function measure(track: Track, now: number, f: Filters): Row | null {
+  const { ticks } = track;
   const cur = at(ticks, now);
   if (!cur || cur.price <= 0) return null;
-  const { price, change, time, previous } = cur;
+  const { price } = cur;
   const start = (seconds: number) => at(ticks, now - seconds);
   const prev = start(60);
   const old = start(360);
@@ -106,9 +111,21 @@ function measure(track: Track, now: number, f: Filters): Row | null {
   const won = delta(cur, prev, 'value');
   const avgShares = delta(prev, old, 'volume', 5);
   const avgWon = delta(prev, old, 'value', 5);
+  return describe(track, f, cur, prev?.power ?? null, selected?.price ?? null,
+    gain, ret(prev), ret(start(300)), shares, won, avgShares, avgWon);
+}
+
+// A minute observation has no cumulative counter. Never append it to Track.ticks.
+export function describe(
+  track: Track, f: Filters, cur: Pick<Tick, 'time' | 'price' | 'power'> & Partial<Tick>,
+  beforePower: N, base: N, gain: N, one: N, five: N,
+  shares: N, won: N, avgShares: N, avgWon: N,
+): Row {
+  const { code, name, market } = track;
+  const { time, price, change = null, previous = null } = cur;
   const volume = ratio(shares, avgShares);
   const value = ratio(won, avgWon);
-  const power = subtract(cur.power, prev?.power);
+  const power = subtract(cur.power, beforePower);
   const flags = {
     price: gain === null ? null : gain > 0 && gain >= f.gain,
     volume: volume === null ? null : volume > 1 && volume >= f.volume && shares! >= f.shares,
@@ -123,8 +140,8 @@ function measure(track: Track, now: number, f: Filters): Row | null {
     price,
     changeRate: change,
     gain,
-    one: ret(prev),
-    five: ret(start(300)),
+    one,
+    five,
     shares,
     won,
     avgShares,
@@ -132,12 +149,12 @@ function measure(track: Track, now: number, f: Filters): Row | null {
     volume,
     value,
     power,
-    beforePower: prev?.power ?? null,
+    beforePower,
     strength: cur.power,
-    yesterday: ratio(cur.volume, previous),
-    cumulative: cur.volume,
+    yesterday: ratio(cur.volume ?? null, previous),
+    cumulative: cur.volume ?? null,
     previous,
-    base: selected?.price ?? null,
+    base,
     hits: signals.filter((s) => flags[s]),
     unknown: signals.filter((s) => flags[s] === null),
     score: 0,
@@ -214,19 +231,17 @@ function chartFor(t: Track, now: number, f: Filters): Chart {
   return { code: t.code, path, bars };
 }
 
-export function rank(
-  frame: Frame,
+// Both boards use the same eligibility, percentiles, tie breaks and turnover floor.
+export function selectRows(
+  measured: Row[],
   settings: Filters,
-  seq: number,
-  focus?: string | number,
+  missing: number,
   onScored?: (eligible: readonly Row[]) => void,
   weights: CompositeWeights = equalWeights,
-): Snapshot {
-  const { time, source, status, cycle, asOf } = frame;
-  const { mode, market } = settings;
-  const tracks = frame.tracks.filter((t) => market === 'all' || t.market === market);
-  const measured = tracks.map((t) => measure(t, time, settings)).filter((r) => r !== null);
-  let pending = tracks.length - measured.length;
+  withLeaders = true,
+) {
+  const { mode } = settings;
+  let pending = missing;
   let belowMinimum = 0;
   let compared: number | undefined;
   function select(m: Mode, take: number) {
@@ -276,6 +291,26 @@ export function rank(
       .map((r, i) => ({ ...r, rank: i + 1 }));
   }
   const items = select(mode, 10);
+  const leaders: Snapshot['leaders'] = {};
+  if (withLeaders) for (const signal of signals) leaders[signal] = select(signal, 1)[0];
+  return { items, leaders, pending, belowMinimum, compared };
+}
+
+export function rank(
+  frame: Frame,
+  settings: Filters,
+  seq: number,
+  focus?: string | number,
+  onScored?: (eligible: readonly Row[]) => void,
+  weights: CompositeWeights = equalWeights,
+): Snapshot {
+  const { time, source, status, cycle, asOf } = frame;
+  const { mode, market } = settings;
+  const tracks = frame.tracks.filter((t) => market === 'all' || t.market === market);
+  const measured = tracks.map((t) => measure(t, time, settings)).filter((r) => r !== null);
+  const { items, leaders, pending, belowMinimum, compared } = selectRows(
+    measured, settings, tracks.length - measured.length, onScored, weights,
+  );
   for (const item of items) {
     const t = tracks.find((t) => t.code === item.code)!;
     item.spark = Array.from(
@@ -292,8 +327,6 @@ export function rank(
       });
     }
   }
-  const leaders: Snapshot['leaders'] = {};
-  for (const signal of signals) leaders[signal] = select(signal, 1)[0];
   const focused =
     (typeof focus === 'number' ? items[focus] : items.find((r) => r.code === focus)) ?? items[0];
   const chartTrack = tracks.find((t) => t.code === focused?.code);

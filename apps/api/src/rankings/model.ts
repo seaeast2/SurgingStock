@@ -133,6 +133,7 @@ export interface Snapshot {
   belowMinimum: number;
   compared?: number;
   scanDelayed?: boolean;
+  preview?: { end: number; items: { code: string; name: string; one: number }[] };
   unit: '%' | '배' | '%p' | '개' | '점';
   items: Row[];
   leaders: Partial<Record<Signal, Row>>;

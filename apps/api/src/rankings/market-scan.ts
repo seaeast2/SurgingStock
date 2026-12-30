@@ -14,7 +14,7 @@ export function commonShare(row: Fields) {
   );
 }
 
-type Sample = { time: number; price: number; volume: number; value: number };
+export type Sample = { time: number; price: number; volume: number; value: number };
 type Hit = {
   code: string;
   name: string;
@@ -78,6 +78,15 @@ export class MarketScan {
     private readonly publish: (rows: Fields[]) => void,
     private readonly warn: (tr: string, error: unknown) => void,
   ) {}
+
+  evidence(code: string, now: number) {
+    const series = this.history.get(code);
+    const last = series?.at(-1);
+    if (!series || !last || last.time > now || now - last.time > maxGap) return;
+    const hit = this.hits.get(code);
+    const strength = hit && now - hit.lastSignal <= maxGap ? hit.strength : 0;
+    return { last, count: series.length, strength };
+  }
 
   get started() {
     return this.busy || this.codes.length > 0 || this.quoteFailed;

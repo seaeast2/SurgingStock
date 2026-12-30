@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { demoFrame } from './demo.js';
-import { rank, type Frame } from './engine.js';
+import { measure, rank, type Frame } from './engine.js';
+import { evaluate, required } from './minutes.js';
 import { parseFilters } from './model.js';
 import { LiveService } from './live.service.js';
 
@@ -25,7 +26,22 @@ export class RankingsService {
       return snapshotFor(demoFrame(elapsed, true));
     }
     if (query.source === 'live') {
-      const snapshot = snapshotFor(this.live.frame(now, filters.mode === 'day'));
+      const frame = this.live.frame(now, filters.mode === 'day');
+      const snapshot = snapshotFor(frame);
+      const mode = this.live.minuteMode;
+      if ((mode === 'shadow' || mode === 'preview') && frame.status === 'ready' &&
+          (filters.mode === 'surge' || filters.mode === 'composite')) {
+        const calculation = evaluate(frame, filters, true);
+        if (mode === 'preview') {
+          const confirmed = new Set(snapshot.items.map(r => r.code));
+          const tracks = new Map(frame.tracks.map(t => [t.code, t]));
+          const items = calculation.items.filter(r => !confirmed.has(r.code) &&
+            calculation.data.get(r.code)!.bars > 0 &&
+            required(measure(tracks.get(r.code)!, frame.time, filters), filters) !== null)
+            .slice(0, 3).map(r => ({ code: r.code, name: r.name, one: r.one! }));
+          if (items.length) snapshot.preview = { end: Math.floor(frame.time / 60) * 60, items };
+        }
+      }
       const codes = snapshot.items.map((r) => r.code);
       const index = codes.indexOf(snapshot.chart?.code ?? '');
       if (index > 0) codes.unshift(...codes.splice(index, 1));

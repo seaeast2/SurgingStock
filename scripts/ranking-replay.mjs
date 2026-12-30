@@ -9,7 +9,7 @@ export function recorder(dir = 'tmp') {
   mkdirSync(dir, { recursive: true });
   const path = join(dir, 'capture-' + Date.now() + '.jsonl');
   const fd = openSync(path, 'wx', 0o600);
-  const last = new Map();
+  const last = new Map(), metadata = new Map(), latestScan = new Map();
   let cycle, poolKey;
   return {
     path,
@@ -17,21 +17,48 @@ export function recorder(dir = 'tmp') {
     sample(service, frame, timing) {
       const stats = service.discoveryStats();
       const codes = new Set(frame.tracks.map(t => t.code));
-      if (cycle !== frame.cycle) last.clear();
-      cycle = frame.cycle;
-      for (const code of last.keys()) if (!codes.has(code)) last.delete(code);
-      const changes = [];
-      for (const { code, ticks } of frame.tracks) {
-        const tick = ticks.at(-1);
-        if (tick && tick !== last.get(code)) changes.push([code, tick]);
-        last.set(code, tick);
+      if (cycle !== frame.cycle) {
+        last.clear();
+        metadata.clear();
+        latestScan.clear();
       }
+      cycle = frame.cycle;
+      for (const code of last.keys()) if (!codes.has(code)) {
+        last.delete(code);
+        metadata.delete(code);
+        latestScan.delete(code);
+      }
+      const changes = [], admissions = [], minutes = [];
+      for (const track of frame.tracks) {
+        const { code, ticks, admission, interruptedAt } = track;
+        const old = metadata.get(code);
+        if (old?.id !== admission?.id) last.delete(code);
+        const previous = last.get(code);
+        // A late trade can replace the last second before the next sample.
+        for (let i = ticks.length - 1; i >= 0; i--) {
+          if (previous && (ticks[i] === previous || ticks[i].time < previous.time)) break;
+          changes.push([code, ticks[i]]);
+        }
+        last.set(code, ticks.at(-1));
+        const key = JSON.stringify([admission, interruptedAt]);
+        if (old?.key !== key) admissions.push([code, admission, interruptedAt]);
+        if (track.minutes && old?.bars !== track.minutes) minutes.push([code, track.minutes]);
+        metadata.set(code, { id: admission?.id, key, bars: track.minutes });
+      }
+      changes.reverse();
+      const { events, samples } = service.studyInputs(timing.now);
+      const scans = samples.filter(([code, observation]) => {
+        if (latestScan.get(code) === observation.time) return false;
+        latestScan.set(code, observation.time);
+        return true;
+      });
       const pools = service.studyPools();
       const key = JSON.stringify(pools);
       const sample = {
         ...timing, cycle, status: frame.status, asOf: frame.asOf, paper: frame.paper,
         scanDelayed: frame.scanDelayed, rankDelay: frame.rankingDelayed, stats,
         limit: stats.limit, pages: stats.pages, grace: stats.grace, observed: [...codes],
+        sessionStart: frame.sessionStart, admissions, minutes, events, scans,
         changes, pools: poolKey === key ? undefined : pools,
       };
       poolKey = key;
@@ -152,12 +179,31 @@ export function replayer({ limit, grace, depth, noScan } = {}) {
         if (!tracks.has(code))
           tracks.set(code, { code, name: code, market: master.get(code), ticks: [] });
       }
+      for (const [code, admission, interruptedAt] of row.admissions ?? []) {
+        const track = tracks.get(code);
+        if (!track) continue;
+        if (admission?.id !== track.admission?.id) {
+          track.ticks.length = 0;
+          delete track.minutes;
+          delete track.scan;
+        }
+        track.admission = admission ?? undefined;
+        track.interruptedAt = interruptedAt ?? undefined;
+      }
+      for (const [code, bars] of row.minutes ?? []) {
+        const track = tracks.get(code);
+        if (track) track.minutes = bars.filter(bar => bar.received <= now && bar.end <= now);
+      }
+      for (const [code, observation, count, strength] of row.scans ?? []) {
+        const track = tracks.get(code);
+        if (!noScan && track && observation.time <= now) track.scan = { observation, count, strength };
+      }
       for (const [code, tick] of changes) {
         const track = tracks.get(code);
         if (track) append(track, { ...tick });
       }
       return {
-        time: now, cycle, source: 'live', status: row.status, asOf: row.asOf,
+        time: now, sessionStart: row.sessionStart, cycle, source: 'live', status: row.status, asOf: row.asOf,
         scanDelayed: !noScan && row.scanDelayed, paper: row.paper, tracks: [...tracks.values()],
       };
     },

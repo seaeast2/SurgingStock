@@ -217,6 +217,9 @@ test('HTTP and LS rate errors block only the affected TR, even with an output ar
   await assert.rejects(client.rows('t1463'), /rate limited/);
   assert.deepEqual(await client.rows('t1441'), []);
   assert.deepEqual(calls, ['t8436', 't1463', 't1441']);
+  assert.deepEqual(client.usage.t8436, { requests: 1, limited: 1 });
+  assert.deepEqual(client.usage.t1463, { requests: 1, limited: 1 });
+  assert.deepEqual(client.usage.t1441, { requests: 1, limited: 0 });
 });
 
 test('empty LS success is not an outage; bad responses fail closed', async (t) => {

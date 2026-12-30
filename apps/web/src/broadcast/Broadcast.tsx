@@ -407,6 +407,13 @@ export default function Broadcast() {
             {kst(s.asOf ?? 0)} 기준
           </div>
         )}
+        {s?.preview && !feed.offline && s.status === 'ready' && (
+          <div className="minutePreview">
+            <time>{kst(s.preview.end)} 기준</time>
+            분봉 기준 예비 후보　{s.preview.items.map(item =>
+              item.name + ' +' + item.one.toFixed(2) + '%').join('　')}
+          </div>
+        )}
         {feed.events.map((e, i) => (
           <div key={e.time + '-' + e.text}>
             <time>{kst(e.time)}</time>
