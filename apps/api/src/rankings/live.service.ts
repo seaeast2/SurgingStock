@@ -53,7 +53,10 @@ export class LiveService implements OnModuleDestroy {
   private readonly candidates = new Candidates();
   private requestFailures = 0;
   private reconnects = 0;
-  private limit = setting(process.env.LS_MAX_TRACKS, 60, 1, 300);
+  private readonly maxTracks = setting(process.env.LS_MAX_TRACKS, 60, 1, 300);
+  private limit = this.maxTracks;
+  private tradeReplies = 0;
+  private tradeRejections = 0;
   private readonly pages = setting(process.env.LS_RANK_PAGES, 1, 1, 3);
   private readonly grace = setting(process.env.LS_EXIT_GRACE_SECONDS, 15, 0, 120);
   private readonly search = new ConditionSearch(
@@ -97,6 +100,26 @@ export class LiveService implements OnModuleDestroy {
     return times ? Math.min(...Object.values(times)) : undefined;
   }
 
+  // Local study only. Never accept capture options or expose these pools over HTTP.
+  studyLimit(limit: number) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > this.maxTracks)
+      throw new Error('Study limit exceeds LS_MAX_TRACKS');
+    if (this.tradeRejections || this.requestFailures || this.limit === limit) return;
+    this.limit = limit;
+    this.reconcile();
+  }
+
+  studyPools() {
+    return [...this.pools].map(([source, pool]) => [
+      source,
+      pool.time,
+      pool.rows.map((row) => {
+        const code = symbol(row.shcode);
+        return [code, this.master.get(code), numberField(row.detectedAt)];
+      }),
+    ]);
+  }
+
   // Used by the local comparison tool only. Keep account and stock identifiers off the wire.
   discoveryStats() {
     let onlySearch = 0;
@@ -115,6 +138,13 @@ export class LiveService implements OnModuleDestroy {
       matched: n,
       medianLeadSec: n ? (leads[Math.floor(n / 2)] + leads[Math.floor((n - 1) / 2)]) / 2 : null,
       subscriptions: this.sent.size,
+      tradeReplies: this.tradeReplies,
+      tradeRejections: this.tradeRejections,
+      receiving: [...this.tracks.values()].filter((t) => t.ticks.length > 0).length,
+      condition: { ...this.search.counts },
+      limit: this.limit,
+      pages: this.pages,
+      grace: this.grace,
       requestFailures: this.requestFailures,
       reconnects: this.reconnects,
     };
@@ -304,9 +334,9 @@ export class LiveService implements OnModuleDestroy {
   private async poll(tr: TR, day: number) {
     this.busy.add(tr);
     try {
-      const rows = await this.client!.rows(tr, this.pages, () => {
+      const rows = await this.client!.rows(tr, this.pages, (error) => {
         this.requestFailures++;
-        this.log.warn(tr + ' 추가 페이지 조회 실패');
+        this.log.warn(tr + ' 추가 페이지 조회 실패 ' + reason(error));
       });
       if (!this.timer || day !== this.day) return;
       if (tr === masterTr) {
@@ -464,6 +494,7 @@ export class LiveService implements OnModuleDestroy {
         }
         if (hdr.tr_cd === 'AFR') this.search.fail();
         if (hdr.tr_cd === 'US3') {
+          this.tradeRejections++;
           if (this.limit > 60) {
             this.limit = 60;
             this.reconcile();
@@ -474,6 +505,10 @@ export class LiveService implements OnModuleDestroy {
           this.dropSocket();
         }
         return;
+      }
+      if (hdr?.rsp_cd != null && /^0+$/.test(String(hdr.rsp_cd))) {
+        if (hdr.tr_cd === 'AFR') this.search.acknowledge(hdr.tr_key);
+        if (hdr.tr_cd === 'US3') this.tradeReplies++;
       }
       this.lastMessage = second();
       this.socketFailed = false;

@@ -167,23 +167,28 @@ function score(r: Row, mode: Exclude<Mode, 'composite'>, f: Filters): N {
   }
 }
 
-// Average the four midranks before converting to points so tied totals stay exact.
-function composite(rows: Row[]) {
+// Alternative weights are for offline replay only, never taken from a viewer request.
+export type CompositeWeights = readonly [number, number, number, number];
+const equalWeights: CompositeWeights = [1, 1, 1, 1];
+const factors = ['one', 'volume', 'value', 'power'] as const;
+
+function composite(rows: Row[], weights: CompositeWeights) {
   const n = rows.length;
   if (n < 2) {
     if (n) rows[0].score = 50;
     return;
   }
-  for (const key of ['one', 'volume', 'value', 'power'] as const) {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  for (const [index, key] of factors.entries()) {
     const sorted = [...rows].sort((a, b) => a[key]! - b[key]!);
     for (let start = 0; start < n;) {
       let end = start + 1;
       while (end < n && sorted[end][key] === sorted[start][key]) end++;
-      for (let i = start; i < end; i++) sorted[i].score += (start + end - 1) / 2;
+      for (let i = start; i < end; i++) sorted[i].score += weights[index] * (start + end - 1) / 2;
       start = end;
     }
   }
-  for (const r of rows) r.score = (100 * r.score) / (4 * (n - 1));
+  for (const r of rows) r.score = (100 * r.score) / (total * (n - 1));
 }
 
 function chartFor(t: Track, now: number, f: Filters): Chart {
@@ -215,6 +220,7 @@ export function rank(
   seq: number,
   focus?: string | number,
   onScored?: (eligible: readonly Row[]) => void,
+  weights: CompositeWeights = equalWeights,
 ): Snapshot {
   const { time, source, status, cycle, asOf } = frame;
   const { mode, market } = settings;
@@ -254,7 +260,7 @@ export function rank(
     }
     if (m === 'composite') {
       compared = found.length;
-      composite(found);
+      composite(found, weights);
     }
     if (take === 10) onScored?.(found);
     return found

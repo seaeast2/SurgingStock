@@ -132,7 +132,7 @@ export class LsClient {
     return this.token;
   }
 
-  async rows(tr: TR, pages = 1, onPartial?: () => void): Promise<Fields[]> {
+  async rows(tr: TR, pages = 1, onPartial?: (error: unknown) => void): Promise<Fields[]> {
     let page = await this.request(tr);
     const rows = [...page.rows];
     for (let i = 1; tr !== 't8430' && i < pages && page.next; i++) {
@@ -140,8 +140,8 @@ export class LsClient {
       try {
         page = await this.request(tr, {}, page.next);
         rows.push(...page.rows);
-      } catch {
-        onPartial?.();
+      } catch (error) {
+        onPartial?.(error);
         break;
       }
     }
@@ -149,8 +149,15 @@ export class LsClient {
   }
 
   async conditionIndex(user: string, name: string) {
+    const rows = await this.conditions(user);
+    const matches = new Set(rows.filter((row) => row.name === name).map((row) => row.index));
+    if (matches.size !== 1) throw new Error('Missing or ambiguous saved condition');
+    return [...matches][0];
+  }
+
+  async conditions(user: string) {
     let key = '';
-    const matches = new Set<string>();
+    const rows: { group: string; name: string; index: string }[] = [];
     for (let page = 0; page < 10; page++) {
       const result = await this.request('t1866', {
         user_id: user,
@@ -160,13 +167,11 @@ export class LsClient {
         cont_key: key,
       });
       for (const row of result.rows) {
-        if (String(row.query_name).trim() === name && row.query_index)
-          matches.add(String(row.query_index).trim());
+        const name = String(row.query_name ?? '').trim();
+        const index = String(row.query_index ?? '').trim();
+        if (name && index) rows.push({ group: String(row.group_name ?? '').trim(), name, index });
       }
-      if (String(result.header?.cont) !== '1') {
-        if (matches.size === 1) return [...matches][0];
-        throw new Error('Missing or ambiguous saved condition');
-      }
+      if (String(result.header?.cont).trim() !== '1') return rows;
       key = String(result.header?.cont_key ?? '').trim();
       if (!key) break;
       await wait(1100);
