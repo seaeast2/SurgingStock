@@ -117,6 +117,8 @@ export interface Chart {
 }
 export interface Snapshot {
   paper?: boolean;
+  rankingDelayed?: boolean;
+  delayReason?: 'auth' | 'socket' | 'ranking' | 'trade';
   asOfKind?: 'quote' | 'trade';
   source: Feed;
   status: Status;

@@ -42,6 +42,51 @@ export function symbol(value: unknown) {
 type Operation = TR | 't8452' | 't1866' | 't1859' | 't1860' | 't8436' | 't1102';
 type Cursor = { key: string; idx: number };
 
+// REST transactionPerSec in samples/ls-openapi-tr-guides.json. The API process
+// uses one LS app key. Share each TR's queue across clients and reconnects.
+export const perSecond = {
+  t8430: 2,
+  t8436: 2,
+  t1102: 10,
+  t1441: 1,
+  t1466: 1,
+  t1463: 1,
+  t8452: 1,
+  t1866: 1,
+  t1859: 1,
+  t1860: 1,
+} as const satisfies Record<Operation, number>;
+
+function retryDelay(value: string | null, minimum: number) {
+  if (!value) return minimum;
+  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+  return Number.isFinite(ms) ? Math.max(minimum, ms) : minimum;
+}
+
+class TrQueue {
+  private tail = Promise.resolve();
+  private next = 0;
+  private blocked = 0;
+
+  run<T>(tr: Operation, send: () => Promise<T>) {
+    const request = this.tail.then(async () => {
+      if (performance.now() < this.blocked) throw new Error(tr + ' rate limited');
+      // Measure actual dispatches, even after slow requests and event-loop stalls.
+      while (performance.now() < this.next) await wait(Math.ceil(this.next - performance.now()));
+      this.next = performance.now() + Math.ceil(1100 / perSecond[tr]);
+      return send();
+    });
+    this.tail = request.then(() => {}, () => {});
+    return request;
+  }
+
+  throttle(retryAfter: string | null) {
+    this.blocked = performance.now() + retryDelay(retryAfter, 5000);
+  }
+}
+
+const queues = new Map<Operation, TrQueue>();
+
 // Restrict outgoing calls to the LS market-data and saved search operations below.
 export class LsClient {
   private token = '';
@@ -76,6 +121,7 @@ export class LsClient {
         scope: 'oob',
       }),
     });
+    if (res.status === 429) this.retryAt = Date.now() + retryDelay(res.headers.get('retry-after'), 30000);
     if (!res.ok) throw new Error('OAuth HTTP ' + res.status);
     const data = (await res.json()) as Fields;
     if (typeof data.access_token !== 'string' || !data.access_token)
@@ -158,7 +204,13 @@ export class LsClient {
   }
 
   private async request(tr: Operation, extra: Fields = {}, cursor?: Cursor) {
+    const queue = queues.get(tr) ?? new TrQueue();
+    queues.set(tr, queue);
     const token = await this.bearer();
+    return queue.run(tr, () => this.send(tr, token, queue, extra, cursor));
+  }
+
+  private async send(tr: Operation, token: string, queue: TrQueue, extra: Fields, cursor?: Cursor) {
     const master = tr === 't8430' || tr === 't8436';
     const common = {
       jc_num: 128 + 512 + 16384,
@@ -209,9 +261,19 @@ export class LsClient {
       },
       body: JSON.stringify({ [tr + 'InBlock']: { ...inputs[tr], ...extra } }),
     });
-    if (res.status === 401 || res.status === 403) this.invalidate();
+    if ((res.status === 401 || res.status === 403) && token === this.token) this.invalidate();
+    if (res.status === 429 || (!res.ok && res.headers.has('retry-after')))
+      queue.throttle(res.headers.get('retry-after'));
     if (!res.ok) throw new Error(tr + ' HTTP ' + res.status);
     const data = (await res.json()) as Fields;
+    const message = String(data.rsp_msg ?? '');
+    if (data.rsp_cd != null && !/^0+$/.test(String(data.rsp_cd).trim())) {
+      if (/초당|조회.*(제한|초과)|요청.*초과|rate limit/i.test(message))
+        queue.throttle(res.headers.get('retry-after'));
+      else if (/token|토큰/i.test(message) && token === this.token) this.invalidate();
+      const code = String(data.rsp_cd).trim();
+      throw new Error(tr + ' LS ' + (/^[A-Z0-9-]{1,12}$/.test(code) ? code : 'error'));
+    }
     const header = data[tr + 'OutBlock'] as Fields | undefined;
     const single = tr === 't1860' || tr === 't1102';
     const block = data[tr + (master ? 'OutBlock' : 'OutBlock1')];
@@ -231,7 +293,7 @@ export class LsClient {
         ? { key, idx }
         : undefined;
     if (!Array.isArray(rows)) {
-      if (/token|토큰/i.test(String(data.rsp_msg))) this.invalidate();
+      if (/token|토큰/i.test(message) && token === this.token) this.invalidate();
       throw new Error(tr + ' invalid result');
     }
     return { rows: rows as Fields[], header: master ? undefined : header, next };

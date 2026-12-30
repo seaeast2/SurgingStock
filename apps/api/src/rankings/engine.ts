@@ -31,6 +31,8 @@ export interface Track {
 }
 export interface Frame {
   paper?: boolean;
+  rankingDelayed?: boolean;
+  delayReason?: Snapshot['delayReason'];
   asOfKind?: Snapshot['asOfKind'];
   time: number;
   asOf: N;
@@ -308,6 +310,8 @@ export function rank(
     source,
     status,
     paper: frame.paper,
+    rankingDelayed: frame.rankingDelayed,
+    delayReason: frame.delayReason,
     settings,
     exchange: 'U',
     observed: tracks.length,

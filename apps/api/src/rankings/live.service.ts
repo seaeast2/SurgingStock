@@ -24,6 +24,15 @@ import {
 const second = () => Math.floor(Date.now() / 1000);
 const masterTr = 't8430';
 
+// Do not log LS payloads, request headers or account identifiers.
+function reason(error: unknown) {
+  if (!(error instanceof Error)) return 'unknown';
+  if (/^(OAuth|t\d{4}) (HTTP \d{3}|LS [A-Z0-9-]{1,12}|denied|rate limited|invalid result)$/.test(error.message))
+    return error.message;
+  const code = (error.cause as NodeJS.ErrnoException | undefined)?.code;
+  return code && /^[A-Z_]{1,40}$/.test(code) ? code : error.name;
+}
+
 // Validate LS turnover scale against the reported weighted average, never the last price.
 export function turnover(row: Fields, volume: number) {
   const raw = numberField(row.value),
@@ -74,6 +83,9 @@ export class LiveService implements OnModuleDestroy {
   private schedule?: Schedule;
   private announcedPause?: Pause;
   private socketFailed = false;
+  private authFailed = false;
+  private subscribedAt = 0;
+  private chartBusy = false;
   private paper = process.env.LS_WS_MODE === 'paper';
   private timer?: NodeJS.Timeout;
   private pumping = false;
@@ -114,11 +126,12 @@ export class LiveService implements OnModuleDestroy {
 
   // Learn trading hours from one candidate even when rolling rankings are empty.
   async loadChart(codes: string[], now: number) {
-    if (!this.client || this.chartRequest > Date.now()) return;
+    if (!this.client || this.authFailed || this.chartBusy || this.chartRequest > Date.now()) return;
     const candidates = codes.length || this.schedule ? codes : [...this.tracks.keys()];
     const code = candidates.find((c) => this.tracks.has(c) && (this.chartDue.get(c) ?? 0) <= now);
     if (!code) return;
     const track = this.tracks.get(code)!;
+    this.chartBusy = true;
     this.chartRequest = Date.now() + 1100;
     this.chartDue.set(code, now + 90);
     const date = new Date(kstDay(now) * 86400000).toISOString().slice(0, 10).replaceAll('-', '');
@@ -140,8 +153,11 @@ export class LiveService implements OnModuleDestroy {
           prices.set(time, close);
       }
       if (prices.size) track.history = [...prices].sort(([a], [b]) => a - b);
-    } catch {
-      this.log.warn('t8452 분봉 수신 지연');
+    } catch (error) {
+      this.chartRequest = Date.now() + 5000;
+      this.log.warn('t8452 분봉 수신 지연 ' + reason(error));
+    } finally {
+      this.chartBusy = false;
     }
   }
 
@@ -166,10 +182,13 @@ export class LiveService implements OnModuleDestroy {
     const silent = traded
       ? now - this.lastTrade > 15
       : this.opened && now - Math.max(this.opened, this.lastPause) > 30;
-    const status =
-      this.failed.size || this.socketFailed
-        ? 'delayed'
-        : (pause ?? (silent ? 'delayed' : traded ? 'ready' : 'waiting'));
+    const rankingDelayed = this.failed.size > 0;
+    let delayReason: Frame['delayReason'];
+    if (this.authFailed) delayReason = 'auth';
+    else if (this.socketFailed) delayReason = 'socket';
+    else if (rankingDelayed && (!traded || silent || pause)) delayReason = 'ranking';
+    else if (!pause && silent) delayReason = 'trade';
+    const status = delayReason ? 'delayed' : (pause ?? (traded ? 'ready' : 'waiting'));
     // REST can keep the daily board visible, never fill a gap in the trade series.
     const useQuotes = daily && status !== 'ready' && this.lastRest > this.lastTrade;
     const latest = useQuotes ? this.lastRest : this.lastTrade || this.lastRest;
@@ -193,6 +212,8 @@ export class LiveService implements OnModuleDestroy {
       asOfKind: useQuotes || !this.lastTrade ? 'quote' : 'trade',
       status,
       paper: this.paper,
+      rankingDelayed,
+      delayReason,
       search: this.search.status,
       time,
       tracks,
@@ -210,7 +231,7 @@ export class LiveService implements OnModuleDestroy {
     this.failed.clear();
     this.lastRest = this.lastTrade = this.lastPause = this.retrySocket = this.opened = 0;
     this.schedule = this.announcedPause = undefined;
-    this.socketFailed = false;
+    this.socketFailed = this.authFailed = false;
     this.cycle++;
   }
 
@@ -233,8 +254,11 @@ export class LiveService implements OnModuleDestroy {
       this.day = kstDay(now);
     }
     this.pumping = true;
+    let authenticating = true;
     try {
       const token = await this.client.bearer();
+      authenticating = false;
+      this.authFailed = false;
       if (!this.timer) return;
       if (token !== this.token) {
         this.dropSocket();
@@ -245,11 +269,15 @@ export class LiveService implements OnModuleDestroy {
       }
       // A scheduled pause must not count against either timeout at the next open.
       if (this.pause(now)) this.lastPause = now;
+      // JIF, AFR and subscription acknowledgements can keep a dead trade stream alive.
+      const stalled = this.sent.size > 0 &&
+        now - Math.max(this.lastTrade, this.subscribedAt, this.lastPause) > 60;
       if (
         this.ws &&
-        (now - Math.max(this.lastMessage, this.lastPause) > 60 ||
+        (stalled || now - Math.max(this.lastMessage, this.lastPause) > 60 ||
           (this.ws.readyState === WebSocket.CONNECTING && now - this.opened > 15))
       ) {
+        this.log.warn(stalled ? 'US3 체결 수신 중단, 재구독' : 'LS 소켓 시간 초과, 재연결');
         this.socketFailed = true;
         this.dropSocket();
       }
@@ -259,9 +287,15 @@ export class LiveService implements OnModuleDestroy {
         this.sync();
         if (this.master.size) void this.search.tick(this.client, (key) => this.send('AFR', key));
       }
-    } catch {
-      this.failed.add(masterTr);
-      this.retry.delete(masterTr);
+    } catch (error) {
+      if (authenticating) {
+        if (!this.authFailed) this.log.warn('LS 인증 지연 ' + reason(error));
+        this.authFailed = true;
+      } else {
+        this.log.warn('LS 소켓 처리 실패 ' + reason(error));
+        this.socketFailed = true;
+        this.dropSocket();
+      }
     } finally {
       this.pumping = false;
     }
@@ -289,9 +323,10 @@ export class LiveService implements OnModuleDestroy {
       this.reconcile();
       this.failed.delete(tr);
       this.retry.set(tr, second() + (tr === masterTr ? 21600 : tr === 't1463' ? 30 : 10));
-    } catch {
+    } catch (error) {
+      if (!this.timer || day !== this.day) return;
       this.requestFailures++;
-      if (!this.failed.has(tr)) this.log.warn(tr + ' 시세 수집 지연');
+      if (!this.failed.has(tr)) this.log.warn(tr + ' 시세 수집 지연 ' + reason(error));
       this.failed.add(tr);
       this.retry.set(tr, second() + 20);
     } finally {
@@ -358,6 +393,7 @@ export class LiveService implements OnModuleDestroy {
     for (const code of this.tracks.keys()) {
       if (this.sent.has(code)) continue;
       this.send('US3', 'U' + code + '   ');
+      if (!this.sent.size) this.subscribedAt = second();
       this.sent.add(code);
       if (++batch >= 4) break;
     }
@@ -390,6 +426,7 @@ export class LiveService implements OnModuleDestroy {
     };
     ws.onerror = ws.onclose = () => {
       if (ws !== this.ws) return;
+      if (!this.socketFailed) this.log.warn('LS 소켓 연결 종료');
       this.socketFailed = true;
       this.dropSocket();
     };
@@ -410,9 +447,19 @@ export class LiveService implements OnModuleDestroy {
           process.env.LS_WS_MODE !== 'real' &&
           /모의/.test(String(hdr.rsp_msg))
         ) {
+          this.log.log('LS 계좌 유형 확인, 모의투자 서버로 전환');
           this.paper = true;
           this.dropSocket();
           this.retrySocket = 0;
+          return;
+        }
+        const code = /^\d{1,8}$/.test(String(hdr.rsp_cd)) ? hdr.rsp_cd : 'unknown';
+        if (String(code) === '10001' || /token|토큰/i.test(String(hdr.rsp_msg))) {
+          if (String(code) !== '10001') this.client?.invalidate();
+          this.log.warn('LS 소켓 인증 거절 ' + code);
+          this.socketFailed = true;
+          this.dropSocket();
+          this.retrySocket = second() + 30;
           return;
         }
         if (hdr.tr_cd === 'AFR') this.search.fail();
@@ -422,7 +469,7 @@ export class LiveService implements OnModuleDestroy {
             this.reconcile();
             this.log.warn('구독 거절로 관찰 한도를 60으로 복원');
           }
-          this.log.warn('US3 구독 응답 거절');
+          this.log.warn('US3 구독 응답 거절 ' + code);
           this.socketFailed = true;
           this.dropSocket();
         }

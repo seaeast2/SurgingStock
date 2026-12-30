@@ -57,6 +57,12 @@ const statusLabels = {
   closed: '장 마감',
   delayed: '시세 지연',
 };
+const delayLabels = {
+  auth: 'LS 인증 지연',
+  socket: 'LS 연결 지연',
+  ranking: '순위 조회 지연',
+  trade: '체결 지연',
+};
 const nextMode = (o: Options) => o.rotation[(o.rotation.indexOf(o.mode) + 1) % o.rotation.length];
 const pendingLabel = (s: Snapshot) =>
   s.status === 'ready' || s.status === 'waiting' ? '수집 중' : '이력 부족';
@@ -252,7 +258,15 @@ export default function Broadcast() {
     selected: focused?.code,
     onSelect: (code: string) => select(!o.rolling && focused?.code === code ? undefined : code),
   };
-  const state = feed.offline ? '연결 지연' : s ? statusLabels[s.status] : '연결 중';
+  const state = feed.offline
+    ? '연결 지연'
+    : !s
+      ? '연결 중'
+      : s.delayReason
+        ? delayLabels[s.delayReason]
+        : s.rankingDelayed
+          ? delayLabels.ranking
+          : statusLabels[s.status];
   const source = s?.source ?? o.source;
   const emptyLabel = s?.pending
     ? '비교할 체결 이력이 부족합니다'

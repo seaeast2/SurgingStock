@@ -6,7 +6,7 @@ import { demoFrame } from '../dist/rankings/demo.js';
 import { Candidates } from '../dist/rankings/candidates.js';
 import { ConditionSearch, commonShare } from '../dist/rankings/condition-search.js';
 import { LiveService, turnover } from '../dist/rankings/live.service.js';
-import { LsClient } from '../dist/rankings/ls-client.js';
+import { LsClient, perSecond } from '../dist/rankings/ls-client.js';
 
 const now = Date.UTC(2026, 11, 29, 2) / 1000;
 function stock(code, gain, volume, value, power, base = 100) {
@@ -213,6 +213,50 @@ test('saved search handles racing events, duplicate hits, rejection and reconnec
     () => {},
   );
   assert.equal(search.status, 'fallback');
+});
+
+test('TR pacing is shared by clients and a failed call still consumes its slot', async (t) => {
+  const clients = [1, 2].map(() => {
+    const client = new LsClient({ key: 'unused', secret: 'unused' });
+    client.bearer = async () => 'test';
+    return client;
+  });
+  assert.deepEqual(perSecond, {
+    t8430: 2, t8436: 2, t1102: 10, t1441: 1, t1466: 1, t1463: 1,
+    t8452: 1, t1866: 1, t1859: 1, t1860: 1,
+  });
+  const times = [];
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    assert.equal(options.headers.tr_cd, 't1102');
+    times.push(performance.now());
+    if (times.length === 1) throw Error('offline');
+    return Response.json({ rsp_cd: '00000', t1102OutBlock: { price: 10 } });
+  });
+  const results = await Promise.allSettled([0, 1, 0].map(i => clients[i].tradingInfo('000010')));
+  assert.deepEqual(results.map(r => r.status), ['rejected', 'fulfilled', 'fulfilled']);
+  assert.equal(times.length, 3);
+  assert.ok(times[1] - times[0] >= 100 && times[2] - times[1] >= 100);
+});
+
+test('HTTP and LS rate errors block only the affected TR, even with an output array', async (t) => {
+  const client = new LsClient({ key: 'unused', secret: 'unused' });
+  client.bearer = async () => 'test';
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    const tr = options.headers.tr_cd;
+    calls.push(tr);
+    if (tr === 't8436') return new Response(null, { status: 429, headers: { 'Retry-After': '60' } });
+    if (tr === 't1463') return Response.json({
+      rsp_cd: '09999', rsp_msg: '초당 조회건수 초과', t1463OutBlock1: [],
+    });
+    return Response.json({ rsp_cd: '00000', t1441OutBlock1: [] });
+  });
+  await assert.rejects(client.instruments(), /429/);
+  await assert.rejects(client.instruments(), /rate limited/);
+  await assert.rejects(client.rows('t1463'), /LS 09999/);
+  await assert.rejects(client.rows('t1463'), /rate limited/);
+  assert.deepEqual(await client.rows('t1441'), []);
+  assert.deepEqual(calls, ['t8436', 't1463', 't1441']);
 });
 
 test('empty LS success is not an outage; bad responses fail closed', async (t) => {

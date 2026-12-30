@@ -73,6 +73,54 @@ test('a scheduled pause suppresses idle timeouts but never an actual feed failur
   assert.equal(feed.frame(at('15:40:52')).status, 'delayed');
 });
 
+test('a failed ranking poll does not freeze fresh trades and shows a separate warning', () => {
+  const feed = offlineFeed();
+  const now = at('10:00:00');
+  feed.failed.add('t1466');
+  feed.lastTrade = now - 1;
+  const view = rank(feed.frame(now), defaults, 1);
+  assert.equal(view.status, 'ready');
+  assert.equal(view.asOfKind, 'trade');
+  assert.equal(view.rankingDelayed, true);
+  assert.equal(view.time, now);
+  assert.equal(feed.frame(now + 20).delayReason, 'ranking');
+  feed.failed.clear();
+  assert.equal(feed.frame(now + 20).delayReason, 'trade');
+  feed.socketFailed = true;
+  assert.equal(feed.frame(now).delayReason, 'socket');
+  feed.authFailed = true;
+  assert.equal(feed.frame(now).delayReason, 'auth');
+});
+
+test('stalled US3 recovers despite other messages, except during a trading pause', async () => {
+  const feed = offlineFeed();
+  const now = Math.floor(Date.now() / 1000);
+  feed.day = Math.floor((now + 32400) / 86400);
+  feed.lastViewer = feed.lastMessage = now;
+  feed.lastTrade = feed.subscribedAt = now - 70;
+  feed.token = 'test';
+  feed.client = { bearer: async () => 'test' };
+  feed.log.warn = () => {};
+  for (const tr of ['t8430', 't1441', 't1466', 't1463']) feed.retry.set(tr, now + 100);
+  feed.sent.add('005930');
+  feed.tracks.set('005930', { ticks: [{ time: now - 70 }] });
+  let closed = 0;
+  feed.ws = { readyState: WebSocket.OPEN, close: () => closed++ };
+  feed.schedule = undefined;
+  feed.announcedPause = 'auction';
+  await feed.pump();
+  assert.equal(closed, 0);
+  feed.announcedPause = undefined;
+  await feed.pump();
+  assert.equal(closed, 0);
+  feed.lastPause = now - 65;
+  await feed.pump();
+  assert.equal(closed, 1);
+  assert.equal(feed.sent.size, 0);
+  assert.equal(feed.tracks.get('005930').ticks.length, 0);
+  assert.equal(feed.frame(now).delayReason, 'socket');
+});
+
 test('daily board uses LS quotes without populating rolling metrics or erasing trades', () => {
   const feed = offlineFeed();
   const now = at('15:26:00');
