@@ -198,6 +198,25 @@ test('TR pacing is shared by clients and a failed call still consumes its slot',
   assert.ok(times[1] - times[0] >= 100 && times[2] - times[1] >= 100);
 });
 
+test('slow request preparation cannot shorten the gap between actual fetch calls', async t => {
+  const client = new LsClient({ key: 'unused', secret: 'unused' });
+  client.bearer = async () => 'test';
+  const times = [];
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, 'timeout', ms => {
+    // Simulate a scheduling pause before the first dispatch in this isolated test process.
+    if (!times.length) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 70);
+    return timeout(ms);
+  });
+  t.mock.method(globalThis, 'fetch', async () => {
+    times.push(performance.now());
+    return Response.json({ rsp_cd: '00000', t1102OutBlock: { price: 10 } });
+  });
+  await Promise.all([client.tradingInfo('000010'), client.tradingInfo('000020')]);
+  assert.equal(times.length, 2);
+  assert.ok(times[1] - times[0] >= 110);
+});
+
 test('HTTP and LS rate errors block only the affected TR, even with an output array', async (t) => {
   const client = new LsClient({ key: 'unused', secret: 'unused' });
   client.bearer = async () => 'test';

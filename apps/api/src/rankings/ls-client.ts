@@ -71,8 +71,13 @@ class TrQueue {
       if (performance.now() < this.blocked) throw new Error(tr + ' rate limited');
       // Measure actual dispatches, even after slow requests and event-loop stalls.
       while (performance.now() < this.next) await wait(Math.ceil(this.next - performance.now()));
-      this.next = performance.now() + Math.ceil(1100 / perSecond[tr]);
-      return send();
+      // send starts fetch synchronously. Request preparation must not consume the
+      // spacing budget. Do not await the response here or add its latency twice.
+      try {
+        return send();
+      } finally {
+        this.next = performance.now() + Math.ceil(1100 / perSecond[tr]);
+      }
     });
     this.tail = request.then(() => {}, () => {});
     return request;
